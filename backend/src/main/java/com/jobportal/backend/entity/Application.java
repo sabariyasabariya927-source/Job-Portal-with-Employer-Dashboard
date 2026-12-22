@@ -4,20 +4,27 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "Applications")
+@Table(name = "applications")
 public class Application {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "applicationid")
     private Long applicationID;
 
+    @Column(name = "jobid")
     private Long jobID;
+
+    @Column(name = "seekerid")
     private Long seekerID;
+
+    @Column(name = "resumeid")
     private Long resumeID;
 
-    @Column(length = 50)
+    @Column(name = "status", length = 50)
     private String status = "Applied";
 
+    @Column(name = "applied_date")
     private LocalDateTime appliedDate = LocalDateTime.now();
 
     public Application() {

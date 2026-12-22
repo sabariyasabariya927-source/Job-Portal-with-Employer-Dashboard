@@ -8,19 +8,27 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "Resumes")
+@Table(name = "resumes")
 public class Resume {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "resumeid")
     private Long resumeID;
 
-    @Column(nullable = false)
+    @Column(name = "seekerid", nullable = false)
     private Long seekerID;
 
+    @Column(name = "file_path")
     private String filePath;
+
+    @Column(name = "skills")
     private String skills;
+
+    @Column(name = "education")
     private String education;
+
+    @Column(name = "experience")
     private String experience;
 
     // Constructors

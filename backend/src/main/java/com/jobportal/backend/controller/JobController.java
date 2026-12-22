@@ -34,12 +34,12 @@ public class JobController {
     }
 
     @GetMapping("/{id}")
-    public Optional<Job> getJobById(@PathVariable Long id) {
+    public Optional<Job> getJobById(@PathVariable Integer id) {
         return service.getJobById(id);
     }
 
     @DeleteMapping("/{id}")
-    public String deleteJob(@PathVariable Long id) {
+    public String deleteJob(@PathVariable Integer id) {
         service.deleteJob(id);
         return "Job deleted successfully!";
     }

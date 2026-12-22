@@ -23,11 +23,11 @@ public class JobService {
         return repo.findAll();
     }
 
-    public Optional<Job> getJobById(Long id) {
+    public Optional<Job> getJobById(Integer id) {
         return repo.findById(id);
     }
 
-    public void deleteJob(Long id) {
+    public void deleteJob(Integer id) {
         repo.deleteById(id);
     }
 }

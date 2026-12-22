@@ -4,25 +4,21 @@ package com.jobportal.backend.entity;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "Categories")
+@Table(name = "categories")
 public class Category {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "categoryID")
+    @Column(name = "categoryid")
     private Long categoryID;
 
-    @Column(name = "categoryName", nullable = false)
-    private String categoryName;
-
     @Column(name = "category_name", nullable = false)
-    private String categoryNameDb;
+    private String categoryName;
 
     public Category() {}
 
     public Category(String categoryName) {
         this.categoryName = categoryName;
-        this.categoryNameDb = categoryName;
     }
 
     public Long getCategoryID() {
@@ -39,14 +35,5 @@ public class Category {
 
     public void setCategoryName(String categoryName) {
         this.categoryName = categoryName;
-        this.categoryNameDb = categoryName;
-    }
-
-    public String getCategoryNameDb() {
-        return categoryNameDb;
-    }
-
-    public void setCategoryNameDb(String categoryNameDb) {
-        this.categoryNameDb = categoryNameDb;
     }
 }

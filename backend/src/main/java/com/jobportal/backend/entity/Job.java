@@ -4,43 +4,37 @@ import java.time.LocalDateTime;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "Jobs")
+@Table(name = "jobs")
 public class Job {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "JobID")
+    @Column(name = "jobid")
     private Integer jobID;
 
-    @Column(name = "EmployerID", nullable = false)
+    @Column(name = "employerid", nullable = false)
     private Integer employerID;
 
-    @Column(name = "CategoryID")
+    @Column(name = "categoryid")
     private Long categoryID;
 
-    @Column(name = "Title", nullable = false, length = 150)
+    @Column(name = "title", nullable = false, length = 150)
     private String title;
 
-    @Column(name = "Description", columnDefinition = "TEXT")
+    @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
-    @Column(name = "Location", length = 100)
+    @Column(name = "location", length = 100)
     private String location;
 
     @Column(name = "salary")
     private Double salary;
 
-    @Column(name = "JobType", length = 50)
+    @Column(name = "job_type", length = 50)
     private String jobType;
 
-    @Column(name = "PostedDate")
-    private LocalDateTime postedDate = LocalDateTime.now();
-
-    @Column(name = "job_type")
-    private String jobTypeDb;
-
     @Column(name = "posted_date")
-    private LocalDateTime postedDateDb;
+    private LocalDateTime postedDate = LocalDateTime.now();
 
     public Job() {
     }
@@ -54,8 +48,8 @@ public class Job {
         this.description = description;
         this.location = location;
         this.salary = salary;
-        setJobType(jobType);
-        setPostedDate(LocalDateTime.now());
+        this.jobType = jobType;
+        this.postedDate = LocalDateTime.now();
     }
 
     public Integer getJobID() {
@@ -120,7 +114,6 @@ public class Job {
 
     public void setJobType(String jobType) {
         this.jobType = jobType;
-        this.jobTypeDb = jobType;
     }
 
     public LocalDateTime getPostedDate() {
@@ -129,22 +122,5 @@ public class Job {
 
     public void setPostedDate(LocalDateTime postedDate) {
         this.postedDate = postedDate;
-        this.postedDateDb = postedDate;
-    }
-
-    public String getJobTypeDb() {
-        return jobTypeDb;
-    }
-
-    public void setJobTypeDb(String jobTypeDb) {
-        this.jobTypeDb = jobTypeDb;
-    }
-
-    public LocalDateTime getPostedDateDb() {
-        return postedDateDb;
-    }
-
-    public void setPostedDateDb(LocalDateTime postedDateDb) {
-        this.postedDateDb = postedDateDb;
     }
 }
