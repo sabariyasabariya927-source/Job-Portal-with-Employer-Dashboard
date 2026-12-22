@@ -1,4 +1,3 @@
-
 package com.jobportal.backend.service;
 
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -14,24 +13,20 @@ public class PasswordService {
         return encoder.encode(password);
     }
 
-    public boolean matches(String rawPassword, String storedPassword) {
-        if (rawPassword == null || storedPassword == null) {
+    public boolean matches(String password, String encodedPassword) {
+        if (password == null || encodedPassword == null) {
             return false;
         }
 
-        if (storedPassword.startsWith("$2a$")
-                || storedPassword.startsWith("$2b$")
-                || storedPassword.startsWith("$2y$")) {
-            return encoder.matches(rawPassword, storedPassword);
+        if (!isEncoded(encodedPassword)) {
+            return password.equals(encodedPassword);
         }
 
-        return rawPassword.equals(storedPassword);
+        return encoder.matches(password, encodedPassword);
     }
 
     public boolean isEncoded(String password) {
         return password != null
-                && (password.startsWith("$2a$")
-                || password.startsWith("$2b$")
-                || password.startsWith("$2y$"));
+                && password.startsWith("$2");
     }
 }

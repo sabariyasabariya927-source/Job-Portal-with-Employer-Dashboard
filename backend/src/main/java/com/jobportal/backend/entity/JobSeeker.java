@@ -1,5 +1,7 @@
+
 package com.jobportal.backend.entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -7,19 +9,24 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "JobSeekers")
+@Table(name = "jobseekers")
 public class JobSeeker {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "seekerid")
     private Long seekerID;
 
+    @Column(name = "userid")
     private Long userID;
-    private String fullName;
+
+@Column(name = "`FullName`")
+private String fullName;
+    @Column(name = "Email")
     private String email;
 
-    // Constructors
-    public JobSeeker() {}
+    public JobSeeker() {
+    }
 
     public JobSeeker(Long userID, String fullName, String email) {
         this.userID = userID;
@@ -27,7 +34,6 @@ public class JobSeeker {
         this.email = email;
     }
 
-    // Getters and Setters
     public Long getSeekerID() {
         return seekerID;
     }

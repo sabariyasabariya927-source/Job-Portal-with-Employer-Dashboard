@@ -26,9 +26,10 @@ function Login() {
 
     try {
       const res = await axios.post(
-"https://job-portal-with-employer-dashboard-q1kn.onrender.com/api/users/login",        {
+        "http://localhost:8081/api/users/login",
+        {
           email: email.trim(),
-          password
+          password: password
         },
         {
           headers: {
@@ -41,9 +42,7 @@ function Login() {
       if (res.data?.success) {
         const role = res.data.role?.toUpperCase();
 
-        if (
-          !["ADMIN", "EMPLOYER", "JOBSEEKER"].includes(role)
-        ) {
+        if (!["ADMIN", "EMPLOYER", "JOBSEEKER"].includes(role)) {
           alert("Unknown user role");
           return;
         }

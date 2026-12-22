@@ -1,3 +1,4 @@
+
 package com.jobportal.backend.service;
 
 import java.util.List;
@@ -15,24 +16,19 @@ public class EmployerService {
     @Autowired
     private EmployerRepository repo;
 
-    // 🔹 Add Employer
     public Employer addEmployer(Employer employer) {
         return repo.save(employer);
     }
 
-    // 🔹 Get All Employers
     public List<Employer> getAllEmployers() {
         return repo.findAll();
     }
 
-    // 🔹 Get Employer by ID
-    public Optional<Employer> getEmployerById(Long id) {
+    public Optional<Employer> getEmployerById(Integer id) {
         return repo.findById(id);
     }
 
-    // 🔹 Delete Employer
-    public void deleteEmployer(Long id) {
+    public void deleteEmployer(Integer id) {
         repo.deleteById(id);
     }
 }
-

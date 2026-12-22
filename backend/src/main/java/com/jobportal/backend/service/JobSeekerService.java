@@ -1,3 +1,4 @@
+
 package com.jobportal.backend.service;
 
 import java.util.List;
@@ -15,22 +16,27 @@ public class JobSeekerService {
     @Autowired
     private JobSeekerRepository repo;
 
-    // 🔹 Add JobSeeker
     public JobSeeker addJobSeeker(JobSeeker jobSeeker) {
         return repo.save(jobSeeker);
     }
 
-    // 🔹 Get all JobSeekers
     public List<JobSeeker> getAllJobSeekers() {
         return repo.findAll();
     }
 
-    // 🔹 Get JobSeeker by ID
     public Optional<JobSeeker> getJobSeekerById(Long id) {
         return repo.findById(id);
     }
 
-    // 🔹 Delete JobSeeker
+    public Optional<JobSeeker> updateJobSeeker(Long id, JobSeeker newData) {
+        return repo.findById(id).map(oldData -> {
+            oldData.setUserID(newData.getUserID());
+            oldData.setFullName(newData.getFullName());
+            oldData.setEmail(newData.getEmail());
+            return repo.save(oldData);
+        });
+    }
+
     public void deleteJobSeeker(Long id) {
         repo.deleteById(id);
     }

@@ -1,58 +1,70 @@
+
 package com.jobportal.backend.entity;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 
 @Entity
-@Table(name = "Companies")
+@Table(name = "companies")
 public class Company {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "companyid")
     private Long companyID;
 
-    @Column(nullable = false)
-    private Long employerID;
+    @Column(name = "EmployerID", nullable = false)
+    private Integer employerID;
 
+    @Column(name = "CategoryID")
     private Long categoryID;
 
-    @Column(nullable = false)
+    @Column(name = "CompanyName", nullable = false, length = 150)
     private String companyName;
 
-    @Column(length = 500)
+    @Column(name = "company_name", nullable = false)
+    private String companyNameDb;
+
+    @Column(name = "Description")
     private String description;
 
+    @Column(name = "Location")
     private String location;
+
+    @Column(name = "Website", length = 200)
     private String website;
 
-    // Constructors
     public Company() {}
 
-    public Company(Long employerID, Long categoryID, String companyName, String description, String location, String website) {
+    public Company(Integer employerID, Long categoryID, String companyName,
+                   String description, String location, String website) {
         this.employerID = employerID;
         this.categoryID = categoryID;
         this.companyName = companyName;
+        this.companyNameDb = companyName;
         this.description = description;
         this.location = location;
         this.website = website;
     }
 
-    // Getters and Setters
     public Long getCompanyID() { return companyID; }
     public void setCompanyID(Long companyID) { this.companyID = companyID; }
 
-    public Long getEmployerID() { return employerID; }
-    public void setEmployerID(Long employerID) { this.employerID = employerID; }
+    public Integer getEmployerID() { return employerID; }
+    public void setEmployerID(Integer employerID) { this.employerID = employerID; }
 
     public Long getCategoryID() { return categoryID; }
     public void setCategoryID(Long categoryID) { this.categoryID = categoryID; }
 
     public String getCompanyName() { return companyName; }
-    public void setCompanyName(String companyName) { this.companyName = companyName; }
+    public void setCompanyName(String companyName) {
+        this.companyName = companyName;
+        this.companyNameDb = companyName;
+    }
+
+    public String getCompanyNameDb() { return companyNameDb; }
+    public void setCompanyNameDb(String companyNameDb) {
+        this.companyNameDb = companyNameDb;
+    }
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
@@ -63,4 +75,3 @@ public class Company {
     public String getWebsite() { return website; }
     public void setWebsite(String website) { this.website = website; }
 }
-

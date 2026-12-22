@@ -1,3 +1,4 @@
+
 package com.jobportal.backend.service;
 
 import java.util.List;
@@ -25,6 +26,15 @@ public class CategoryService {
 
     public Optional<Category> getCategoryById(Long id) {
         return repo.findById(id);
+    }
+
+    public Category updateCategory(Long id, Category category) {
+        Category existing = repo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Category not found"));
+
+        existing.setCategoryName(category.getCategoryName());
+
+        return repo.save(existing);
     }
 
     public void deleteCategory(Long id) {

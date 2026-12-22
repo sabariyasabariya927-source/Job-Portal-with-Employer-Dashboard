@@ -1,13 +1,7 @@
 package com.jobportal.backend.entity;
 
 import java.time.LocalDateTime;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 
 @Entity
 @Table(name = "Jobs")
@@ -42,26 +36,27 @@ public class Job {
     @Column(name = "PostedDate")
     private LocalDateTime postedDate = LocalDateTime.now();
 
-    // Default Constructor
+    @Column(name = "job_type")
+    private String jobTypeDb;
+
+    @Column(name = "posted_date")
+    private LocalDateTime postedDateDb;
+
     public Job() {
     }
 
-    // Constructor
     public Job(Integer employerID, Long categoryID, String title,
                String description, String location,
                Double salary, String jobType) {
-
         this.employerID = employerID;
         this.categoryID = categoryID;
         this.title = title;
         this.description = description;
         this.location = location;
         this.salary = salary;
-        this.jobType = jobType;
-        this.postedDate = LocalDateTime.now();
+        setJobType(jobType);
+        setPostedDate(LocalDateTime.now());
     }
-
-    // Getters and Setters
 
     public Integer getJobID() {
         return jobID;
@@ -125,6 +120,7 @@ public class Job {
 
     public void setJobType(String jobType) {
         this.jobType = jobType;
+        this.jobTypeDb = jobType;
     }
 
     public LocalDateTime getPostedDate() {
@@ -133,5 +129,22 @@ public class Job {
 
     public void setPostedDate(LocalDateTime postedDate) {
         this.postedDate = postedDate;
+        this.postedDateDb = postedDate;
+    }
+
+    public String getJobTypeDb() {
+        return jobTypeDb;
+    }
+
+    public void setJobTypeDb(String jobTypeDb) {
+        this.jobTypeDb = jobTypeDb;
+    }
+
+    public LocalDateTime getPostedDateDb() {
+        return postedDateDb;
+    }
+
+    public void setPostedDateDb(LocalDateTime postedDateDb) {
+        this.postedDateDb = postedDateDb;
     }
 }

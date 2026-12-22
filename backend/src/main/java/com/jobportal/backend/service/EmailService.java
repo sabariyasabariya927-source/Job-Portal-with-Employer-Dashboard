@@ -1,3 +1,4 @@
+
 package com.jobportal.backend.service;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -13,8 +14,8 @@ import java.time.Duration;
 @Service
 public class EmailService {
 
-    @Value("${RESEND_API_KEY}")
-    private String apiKey;
+    @Value("${RESEND_API_KEY:}")
+    private String resendApiKey;
 
     private final HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
@@ -47,6 +48,10 @@ public class EmailService {
 
     private void sendEmail(String email, String subject, String message) {
 
+        if (resendApiKey == null || resendApiKey.isBlank()) {
+            throw new RuntimeException("RESEND_API_KEY is not configured");
+        }
+
         String body = "{"
                 + "\"from\":\"Job Portal <onboarding@resend.dev>\","
                 + "\"to\":[\"" + escapeJson(email) + "\"],"
@@ -57,7 +62,7 @@ public class EmailService {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create("https://api.resend.com/emails"))
                 .timeout(Duration.ofSeconds(20))
-                .header("Authorization", "Bearer " + apiKey)
+                .header("Authorization", "Bearer " + resendApiKey)
                 .header("Content-Type", "application/json")
                 .header("User-Agent", "JobPortal/1.0")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
@@ -77,10 +82,12 @@ public class EmailService {
             }
 
         } catch (IOException e) {
-            throw new RuntimeException("Email sending failed: " + e.getMessage(), e);
+            throw new RuntimeException(
+                    "Email sending failed: " + e.getMessage(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new RuntimeException("Email sending interrupted", e);
+            throw new RuntimeException(
+                    "Email sending interrupted", e);
         }
     }
 
