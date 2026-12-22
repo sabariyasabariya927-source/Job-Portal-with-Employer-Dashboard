@@ -19,9 +19,6 @@ import com.jobportal.backend.service.ApplicationService;
 
 @RestController
 @RequestMapping("/api/applications")
-@CrossOrigin(origins = {"http://localhost:3000",
-"https://inquisitive-meerkat-a28b57.netlify.app"
-})
 public class ApplicationController {
 
     @Autowired

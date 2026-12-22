@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import API_BASE_URL from "./config/api";
 import "./Login.css";
 
 function ForgotPassword() {
@@ -18,7 +19,7 @@ function ForgotPassword() {
 
         try {
             const response = await axios.post(
-                "https://job-portal-with-employer-dashboard-q1kn.onrender.com/api/users/forgot-password",
+                `${API_BASE_URL}/api/users/forgot-password`,
                 { email }
             );
 

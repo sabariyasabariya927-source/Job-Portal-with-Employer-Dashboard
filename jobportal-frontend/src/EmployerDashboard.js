@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
+import API_BASE_URL from "./config/api";
 
-const API = "http://localhost:8081";
+const API = API_BASE_URL;
 
 function EmployerDashboard() {
   const [jobs, setJobs] = useState([]);

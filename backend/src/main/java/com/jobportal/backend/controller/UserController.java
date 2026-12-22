@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,8 +22,10 @@ import com.jobportal.backend.service.PasswordService;
 
 @RestController
 @RequestMapping("/api/users")
-@CrossOrigin(origins = "*")
 public class UserController {
+
+    @Value("${app.frontend-url:https://magenta-platypus-752473.netlify.app}")
+    private String frontendUrl;
 
     @Autowired
     private UserRepository userRepository;
@@ -115,8 +118,7 @@ public class UserController {
         userRepository.save(user);
 
         return ResponseEntity.status(HttpStatus.FOUND)
-                .location(URI.create(
-                        "https://magenta-platypus-752473.netlify.app/?verified=true"))
+                .location(URI.create(frontendUrl + "/?verified=true"))
                 .build();
     }
 

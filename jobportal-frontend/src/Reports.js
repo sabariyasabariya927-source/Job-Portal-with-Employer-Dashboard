@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import Sidebar from "./Sidebar";
+import API_BASE_URL from "./config/api";
 
 function Reports() {
   const [users, setUsers] = useState([]);
@@ -12,10 +13,10 @@ function Reports() {
     try {
       const [usersRes, jobsRes, applicationsRes, companiesRes] =
         await Promise.all([
-          axios.get("https://https://job-portal-backend-932n.onrender.com/api/users"),
-          axios.get("https://https://job-portal-backend-932n.onrender.com/api/jobs"),
-          axios.get("https://https://job-portal-backend-932n.onrender.com/api/applications"),
-          axios.get("https://https://job-portal-backend-932n.onrender.com/api/companies")
+          axios.get(`${API_BASE_URL}/api/users`),
+          axios.get(`${API_BASE_URL}/api/jobs`),
+          axios.get(`${API_BASE_URL}/api/applications`),
+          axios.get(`${API_BASE_URL}/api/companies`)
         ]);
 
       setUsers(usersRes.data);

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
+import API_BASE_URL from "./config/api";
 import "./Login.css";
 
 function ResetPassword() {
@@ -38,7 +39,7 @@ function ResetPassword() {
 
         try {
             const response = await axios.post(
-                "https://job-portal-with-employer-dashboard-q1kn.onrender.com/api/users/reset-password",
+                `${API_BASE_URL}/api/users/reset-password`,
                 {
                     token: token,
                     newPassword: newPassword

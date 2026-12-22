@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import Sidebar from "./Sidebar";
+import API_BASE_URL from "./config/api";
 
 function Applications() {
   const [applications, setApplications] = useState([]);
@@ -10,9 +11,9 @@ function Applications() {
   const fetchData = async () => {
     try {
       const [applicationsRes, jobsRes, usersRes] = await Promise.all([
-        axios.get("https://job-portal-backend-932n.onrender.com/api/applications"),
-        axios.get("https://job-portal-backend-932n.onrender.com/api/jobs"),
-        axios.get("https://job-portal-backend-932n.onrender.com/api/users")
+        axios.get(`${API_BASE_URL}/api/applications`),
+        axios.get(`${API_BASE_URL}/api/jobs`),
+        axios.get(`${API_BASE_URL}/api/users`)
       ]);
 
       setApplications(applicationsRes.data);
@@ -44,7 +45,7 @@ function Applications() {
 
     try {
       await axios.delete(
-        `https://job-portal-backend-932n.onrender.com/api/applications/${applicationID}`
+        `${API_BASE_URL}/api/applications/${applicationID}`
       );
 
       alert("Application deleted successfully!");

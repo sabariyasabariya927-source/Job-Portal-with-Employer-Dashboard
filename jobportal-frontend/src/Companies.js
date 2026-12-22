@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import Sidebar from "./Sidebar";
+import API_BASE_URL from "./config/api";
 
 function Companies() {
   const [companies, setCompanies] = useState([]);
@@ -8,7 +9,7 @@ function Companies() {
   const fetchCompanies = async () => {
     try {
       const response = await axios.get(
-        "https:///api/companies"
+        `${API_BASE_URL}/api/companies`
       );
 
       console.log("COMPANIES:", response.data);
@@ -152,7 +153,8 @@ function Companies() {
                         </td>
 
                         <td style={tdStyle}>
-                          {company.companyDescription ||
+                          {company.description ||
+                            company.companyDescription ||
                             "No description available"}
                         </td>
 

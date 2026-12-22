@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import Sidebar from "./Sidebar";
+import API_BASE_URL from "./config/api";
 
 function AdminDashboard() {
   const [users, setUsers] = useState([]);
@@ -19,8 +20,7 @@ function AdminDashboard() {
   const fetchUsers = async () => {
     try {
       const response = await axios.get(
-        "https://job-portal-backend-932n.onrender.com/api/users"
-
+        `${API_BASE_URL}/api/users`
       );
       console.log("USERS FROM BACKEND:", response.data);
       setUsers(response.data);
@@ -33,7 +33,7 @@ function AdminDashboard() {
   const fetchJobs = async () => {
     try {
       const response = await axios.get(
-        "https://job-portal-backend-932n.onrender.com/api/jobs"
+        `${API_BASE_URL}/api/jobs`
       );
       console.log("JOBS FROM BACKEND:", response.data);
       setJobs(response.data);
@@ -46,7 +46,7 @@ function AdminDashboard() {
   const fetchApplications = async () => {
     try {
       const response = await axios.get(
-        "https://job-portal-backend-932n.onrender.com/api/applications"
+        `${API_BASE_URL}/api/applications`
       );
       console.log("APPLICATIONS FROM BACKEND:", response.data);
       setApplications(response.data);
@@ -65,7 +65,7 @@ function AdminDashboard() {
 
     try {
       await axios.delete(
-        `https://job-portal-backend-932n.onrender.com/api/applications/${id}`
+        `${API_BASE_URL}/api/applications/${id}`
       );
 
       alert("Application deleted successfully!");

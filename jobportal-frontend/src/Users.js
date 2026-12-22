@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import Sidebar from "./Sidebar";
+import API_BASE_URL from "./config/api";
 
 function Users() {
   const [users, setUsers] = useState([]);
@@ -8,7 +9,7 @@ function Users() {
   const fetchUsers = async () => {
     try {
       const response = await axios.get(
-        "https://job-portal-backend-932n.onrender.com/api/users"
+        `${API_BASE_URL}/api/users`
       );
 
       console.log("USERS:", response.data);

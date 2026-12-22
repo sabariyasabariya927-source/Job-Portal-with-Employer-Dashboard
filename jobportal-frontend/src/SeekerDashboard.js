@@ -1,7 +1,8 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import API_BASE_URL from "./config/api";
 import "./SeekerDashboard.css";
 
 function SeekerDashboard() {
@@ -26,13 +27,9 @@ function SeekerDashboard() {
 
   const email = localStorage.getItem("email");
 
-  const API =
-    "http://localhost:8081";
-  useEffect(() => {
-    fetchData();
-  }, []);
+  const API = API_BASE_URL;
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
 
@@ -54,7 +51,11 @@ function SeekerDashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [API]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   const getUserId = (user) => {
     if (!user) return null;

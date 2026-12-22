@@ -17,13 +17,19 @@ public class EmailService {
     @Value("${RESEND_API_KEY:}")
     private String resendApiKey;
 
+    @Value("${app.backend-url:https://job-portal-backend-932n.onrender.com}")
+    private String backendUrl;
+
+    @Value("${app.frontend-url:https://magenta-platypus-752473.netlify.app}")
+    private String frontendUrl;
+
     private final HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
     public void sendVerificationEmail(String email, String token) {
 
-        String link = "https://job-portal-with-employer-dashboard-q1kn.onrender.com/api/users/verify?token=" + token;
+        String link = backendUrl + "/api/users/verify?token=" + token;
 
         String message = "Welcome to Job Portal!\n\n"
                 + "Please click the link below to verify your email:\n\n"
@@ -35,7 +41,7 @@ public class EmailService {
 
     public void sendPasswordResetEmail(String email, String token) {
 
-        String link = "https://magenta-platypus-752473.netlify.app/reset-password?token=" + token;
+        String link = frontendUrl + "/reset-password?token=" + token;
 
         String message = "Password Reset Request\n\n"
                 + "Click the link below to reset your Job Portal password:\n\n"
