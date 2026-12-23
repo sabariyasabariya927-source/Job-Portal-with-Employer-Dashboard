@@ -27,7 +27,6 @@ function AdminDashboard() {
       const response = await axios.get(
         `${API_BASE_URL}/api/users`
       );
-      console.log("USERS FROM BACKEND:", response.data);
       setUsers(response.data);
     } catch (error) {
       console.error("USER API ERROR:", error);
@@ -52,7 +51,6 @@ function AdminDashboard() {
       const response = await axios.get(
         `${API_BASE_URL}/api/jobs`
       );
-      console.log("JOBS FROM BACKEND:", response.data);
       setJobs(response.data);
     } catch (error) {
       console.error("JOB API ERROR:", error);
@@ -65,7 +63,6 @@ function AdminDashboard() {
       const response = await axios.get(
         `${API_BASE_URL}/api/applications`
       );
-      console.log("APPLICATIONS FROM BACKEND:", response.data);
       setApplications(response.data);
     } catch (error) {
       console.error("APPLICATION API ERROR:", error);
@@ -188,14 +185,10 @@ function AdminDashboard() {
       />
 
       {/* MAIN CONTENT */}
-      <div
-        style={{
-          marginLeft: "240px",
-          minHeight: "100vh"
-        }}
-      >
+      <div className="admin-main">
         {/* HEADER */}
         <div
+          className="admin-header-bar"
           style={{
             backgroundColor: "#ffffff",
             padding: "20px 30px",
@@ -252,17 +245,10 @@ function AdminDashboard() {
         </div>
 
         {/* PAGE CONTENT */}
-        <div style={{ padding: "30px" }}>
+        <div className="admin-page-content" style={{ padding: "30px" }}>
 
           {/* STAT CARDS */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(4, 1fr)",
-              gap: "20px",
-              marginBottom: "30px"
-            }}
-          >
+          <div className="admin-stats-grid">
             <div style={cardStyle}>
               <p style={labelStyle}>👥 Total Users</p>
               <h2 style={numberStyle}>{users.length}</h2>

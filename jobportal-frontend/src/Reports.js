@@ -57,7 +57,7 @@ function Reports() {
         onLogout={handleLogout}
       />
 
-      <div style={{ marginLeft: "240px", minHeight: "100vh" }}>
+      <div className="admin-main">
 
         {/* Header */}
         <div
@@ -77,17 +77,10 @@ function Reports() {
         </div>
 
         {/* Content */}
-        <div style={{ padding: "30px" }}>
+        <div className="admin-page-content" style={{ padding: "30px" }}>
 
           {/* Summary Cards */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(4, 1fr)",
-              gap: "20px",
-              marginBottom: "30px"
-            }}
-          >
+          <div className="admin-stats-grid">
 
             <div style={cardStyle}>
               <p style={labelStyle}>👥 Total Users</p>
@@ -132,12 +125,13 @@ function Reports() {
               Current JobPortal system statistics
             </p>
 
-            <table
-              style={{
-                width: "100%",
-                borderCollapse: "collapse"
-              }}
-            >
+            <div style={{ overflowX: "auto" }}>
+              <table
+                style={{
+                  width: "100%",
+                  borderCollapse: "collapse"
+                }}
+              >
               <thead>
                 <tr style={{ backgroundColor: "#f0f2f4" }}>
                   <th style={thStyle}>REPORT</th>
@@ -205,7 +199,8 @@ function Reports() {
                 </tr>
 
               </tbody>
-            </table>
+              </table>
+            </div>
           </div>
 
         </div>

@@ -12,7 +12,6 @@ function Companies() {
         `${API_BASE_URL}/api/companies`
       );
 
-      console.log("COMPANIES:", response.data);
       setCompanies(response.data);
     } catch (error) {
       console.error("COMPANY API ERROR:", error);
@@ -48,7 +47,7 @@ function Companies() {
         onLogout={handleLogout}
       />
 
-      <div style={{ marginLeft: "240px", minHeight: "100vh" }}>
+      <div className="admin-main">
 
         {/* Header */}
         <div
@@ -68,7 +67,7 @@ function Companies() {
         </div>
 
         {/* Content */}
-        <div style={{ padding: "30px" }}>
+        <div className="admin-page-content" style={{ padding: "30px" }}>
 
           {/* Total Companies */}
           <div

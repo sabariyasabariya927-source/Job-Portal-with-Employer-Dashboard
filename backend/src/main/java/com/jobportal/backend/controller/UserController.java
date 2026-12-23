@@ -346,8 +346,6 @@ public class UserController {
                 userRepository.findByEmail(email);
 
         if (existingUser.isEmpty()) {
-            System.out.println("Login: User not found");
-
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                     Map.of("success", false,
                             "message", "Invalid email or password"));

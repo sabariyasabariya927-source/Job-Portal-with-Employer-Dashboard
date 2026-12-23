@@ -73,12 +73,7 @@ function Users() {
       />
 
       {/* MAIN AREA */}
-      <div
-        style={{
-          marginLeft: "240px",
-          minHeight: "100vh"
-        }}
-      >
+      <div className="admin-main">
         {/* HEADER */}
         <div
           style={{
@@ -107,7 +102,7 @@ function Users() {
         </div>
 
         {/* CONTENT */}
-        <div style={{ padding: "30px" }}>
+        <div className="admin-page-content" style={{ padding: "30px" }}>
           {statusMessage && (
             <div
               role="status"

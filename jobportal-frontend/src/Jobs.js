@@ -12,7 +12,6 @@ function Jobs() {
   `${API_BASE_URL}/api/jobs`
 );
 
-      console.log("JOBS:", response.data);
       setJobs(response.data);
     } catch (error) {
       console.error("JOB API ERROR:", error);
@@ -45,7 +44,7 @@ function Jobs() {
     >
       <Sidebar activePage="Jobs" onLogout={handleLogout} />
 
-      <div style={{ marginLeft: "240px", minHeight: "100vh" }}>
+      <div className="admin-main">
 
         <div
           style={{
@@ -63,7 +62,7 @@ function Jobs() {
           </p>
         </div>
 
-        <div style={{ padding: "30px" }}>
+        <div className="admin-page-content" style={{ padding: "30px" }}>
 
           <div
             style={{

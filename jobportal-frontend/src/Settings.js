@@ -30,7 +30,7 @@ function Settings() {
         onLogout={handleLogout}
       />
 
-      <div style={{ marginLeft: "240px", minHeight: "100vh" }}>
+      <div className="admin-main">
 
         {/* Header */}
         <div
@@ -50,7 +50,7 @@ function Settings() {
         </div>
 
         {/* Content */}
-        <div style={{ padding: "30px" }}>
+        <div className="admin-page-content" style={{ padding: "30px" }}>
 
           {/* Profile */}
           <div
