@@ -13,25 +13,26 @@ function ResetPassword() {
 
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
-    const [message, setMessage] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
+    const [status, setStatus] = useState(null);
     const [loading, setLoading] = useState(false);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        setMessage("");
+        setStatus(null);
 
         if (!token) {
-            setMessage("Invalid or missing reset link.");
+            setStatus({ type: "error", text: "Invalid or missing reset link." });
             return;
         }
 
         if (newPassword.length < 8) {
-            setMessage("Password must contain at least 8 characters.");
+            setStatus({ type: "warning", text: "Password must be at least 8 characters long." });
             return;
         }
 
         if (newPassword !== confirmPassword) {
-            setMessage("Passwords do not match.");
+            setStatus({ type: "warning", text: "Passwords do not match." });
             return;
         }
 
@@ -46,15 +47,17 @@ function ResetPassword() {
                 }
             );
 
-            setMessage(response.data.message);
+            setStatus({ type: "success", text: response.data.message });
 
             setTimeout(() => navigate("/login"), 2000);
 
         } catch (error) {
-            setMessage(
-                error.response?.data?.message ||
-                "Password reset failed. Please try again."
-            );
+            setStatus({
+                type: "error",
+                text:
+                    error.response?.data?.message ||
+                    "Password reset failed. Please request a new reset link."
+            });
         } finally {
             setLoading(false);
         }
@@ -83,20 +86,30 @@ function ResetPassword() {
                         </p>
 
                         <form onSubmit={handleSubmit}>
-                            <input
-                                type="password"
-                                placeholder="New password"
-                                value={newPassword}
-                                onChange={(e) => setNewPassword(e.target.value)}
-                                required
-                            />
+                            <div className="password-container">
+                                <input
+                                    type={showPassword ? "text" : "password"}
+                                    placeholder="New password (min 8 characters)"
+                                    value={newPassword}
+                                    onChange={(e) => setNewPassword(e.target.value)}
+                                    required
+                                />
+                                <button
+                                    type="button"
+                                    className="show-password-btn"
+                                    onClick={() => setShowPassword(!showPassword)}
+                                >
+                                    {showPassword ? "Hide" : "Show"}
+                                </button>
+                            </div>
 
                             <input
-                                type="password"
+                                type={showPassword ? "text" : "password"}
                                 placeholder="Confirm new password"
                                 value={confirmPassword}
                                 onChange={(e) => setConfirmPassword(e.target.value)}
                                 required
+                                style={{ width: "100%", height: "48px", padding: "0 15px", borderRadius: "25px", border: "1px solid #ddd", marginBottom: "18px", outline: "none" }}
                             />
 
                             <button
@@ -108,11 +121,27 @@ function ResetPassword() {
                             </button>
                         </form>
 
-                        {message && <p>{message}</p>}
+                        {status && (
+                            <p
+                                role="status"
+                                style={{
+                                    padding: "10px 12px",
+                                    borderRadius: "8px",
+                                    fontSize: "13px",
+                                    marginTop: "14px",
+                                    backgroundColor: status.type === "success" ? "#e6f7ed" : status.type === "warning" ? "#fff8e1" : "#fdecea",
+                                    color: status.type === "success" ? "#146c43" : status.type === "warning" ? "#7a5200" : "#842029",
+                                    border: `1px solid ${status.type === "success" ? "#badbcc" : status.type === "warning" ? "#ffe69c" : "#f5c2c7"}`
+                                }}
+                            >
+                                {status.text}
+                            </p>
+                        )}
 
                         <button
                             type="button"
                             className="login-button"
+                            style={{ marginTop: "12px" }}
                             onClick={() => navigate("/login")}
                         >
                             Back to Login

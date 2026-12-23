@@ -8,6 +8,8 @@ function AdminDashboard() {
   const [jobSeekers, setJobSeekers] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
+  const [companies, setCompanies] = useState([]);
+  const [verifyingId, setVerifyingId] = useState(null);
 
   const email = localStorage.getItem("email");
 
@@ -16,6 +18,7 @@ function AdminDashboard() {
     fetchJobSeekers();
     fetchJobs();
     fetchApplications();
+    fetchCompanies();
   }, []);
 
   // USERS
@@ -69,6 +72,31 @@ function AdminDashboard() {
     }
   };
 
+  // COMPANIES
+  const fetchCompanies = async () => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/companies`);
+      setCompanies(response.data || []);
+    } catch (error) {
+      console.error("COMPANY API ERROR:", error);
+    }
+  };
+
+  // VERIFY USER
+  const verifyUser = async (user) => {
+    if (!window.confirm(`Verify account for ${user.email}?`)) return;
+    setVerifyingId(user.id);
+    try {
+      await axios.patch(`${API_BASE_URL}/api/users/${user.id}/verify`);
+      await fetchUsers();
+    } catch (error) {
+      console.error("VERIFY USER ERROR:", error);
+      alert("Could not verify this account right now.");
+    } finally {
+      setVerifyingId(null);
+    }
+  };
+
   // DELETE APPLICATION
   const deleteApplication = async (id) => {
     const confirmDelete = window.confirm(
@@ -92,11 +120,15 @@ function AdminDashboard() {
 
   // LOGOUT
   const handleLogout = () => {
+    localStorage.removeItem("token");
     localStorage.removeItem("email");
     localStorage.removeItem("role");
+    localStorage.removeItem("userId");
+    localStorage.removeItem("seekerID");
+    localStorage.removeItem("employerID");
     localStorage.removeItem("isLoggedIn");
 
-    window.location.href = "/";
+    window.location.href = "/login";
   };
 
   // GET JOB TITLE
@@ -251,7 +283,7 @@ function AdminDashboard() {
 
             <div style={cardStyle}>
               <p style={labelStyle}>🏢 Companies</p>
-              <h2 style={numberStyle}>1</h2>
+              <h2 style={numberStyle}>{companies.length}</h2>
               <small>Registered companies</small>
             </div>
           </div>
@@ -523,6 +555,7 @@ function AdminDashboard() {
                     <th style={thStyle}>EMAIL</th>
                     <th style={thStyle}>ROLE</th>
                     <th style={thStyle}>STATUS</th>
+                    <th style={thStyle}>ACTION</th>
                   </tr>
                 </thead>
 
@@ -558,15 +591,39 @@ function AdminDashboard() {
                       <td style={tdStyle}>
                         <span
                           style={{
-                            backgroundColor: "#d9f5e5",
-                            color: "#198754",
+                            backgroundColor: user.verified ? "#d9f5e5" : "#fff3cd",
+                            color: user.verified ? "#198754" : "#856404",
                             padding: "5px 12px",
                             borderRadius: "20px",
-                            fontSize: "13px"
+                            fontSize: "13px",
+                            fontWeight: "bold"
                           }}
                         >
-                          Active
+                          {user.verified ? "Verified" : "Pending"}
                         </span>
+                      </td>
+
+                      <td style={tdStyle}>
+                        {user.verified ? (
+                          <span style={{ color: "#64748b", fontSize: "13px" }}>—</span>
+                        ) : (
+                          <button
+                            onClick={() => verifyUser(user)}
+                            disabled={verifyingId === user.id}
+                            style={{
+                              backgroundColor: "#087f75",
+                              color: "white",
+                              border: "none",
+                              padding: "6px 12px",
+                              borderRadius: "5px",
+                              cursor: "pointer",
+                              fontSize: "12px",
+                              fontWeight: "600"
+                            }}
+                          >
+                            {verifyingId === user.id ? "Verifying..." : "Verify"}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}

@@ -2,16 +2,18 @@
 import React, { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import API_BASE_URL from "./config/api";
+import API_BASE_URL, { openResumePdf } from "./config/api";
+import { useAuth } from "./context/AuthContext";
 import "./SeekerDashboard.css";
 
 function SeekerDashboard() {
   const navigate = useNavigate();
+  const { logout: authLogout } = useAuth();
 
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [users, setUsers] = useState([]);
+  const [currentUser, setCurrentUser] = useState(null);
   const [resumes, setResumes] = useState([]);
   const [seekerProfile, setSeekerProfile] = useState(null);
   const [page, setPage] = useState("home");
@@ -25,6 +27,9 @@ function SeekerDashboard() {
 
   const [selectedFile, setSelectedFile] = useState(null);
   const [uploading, setUploading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterJobType, setFilterJobType] = useState("");
+  const [banner, setBanner] = useState(null);
 
   const email = localStorage.getItem("email");
 
@@ -34,33 +39,22 @@ function SeekerDashboard() {
     try {
       setLoading(true);
 
-      const [jobsResponse, usersResponse, resumesResponse, applicationsResponse] =
+      const [jobsResponse, meResponse, resumesResponse, applicationsResponse] =
         await Promise.all([
           axios.get(`${API}/api/jobs`),
-          axios.get(`${API}/api/users`),
+          axios.get(`${API}/api/users/me`),
           axios.get(`${API}/api/resumes`),
           axios.get(`${API}/api/applications`)
         ]);
 
-      const loadedUsers = usersResponse.data || [];
+      const me = meResponse.data || null;
 
       setJobs(jobsResponse.data || []);
-      setUsers(loadedUsers);
+      setCurrentUser(me);
       setResumes(resumesResponse.data || []);
       setApplications(applicationsResponse.data || []);
 
-      const matchedUser = email
-        ? loadedUsers.find(
-            (user) =>
-              user.email &&
-              String(user.email).trim().toLowerCase() ===
-                String(email).trim().toLowerCase()
-          ) || null
-        : null;
-
-      const matchedUserId = matchedUser
-        ? matchedUser.id ?? matchedUser.userID ?? matchedUser.userId
-        : null;
+      const matchedUserId = me ? me.id ?? me.userID ?? me.userId : null;
 
       if (matchedUserId != null) {
         try {
@@ -85,7 +79,7 @@ function SeekerDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [API, email]);
+  }, [API]);
 
   useEffect(() => {
     fetchData();
@@ -101,18 +95,7 @@ function SeekerDashboard() {
     return seekerProfile.seekerID ?? seekerProfile.seekerId ?? null;
   };
 
-  const getCurrentUser = () => {
-    if (!email || !users.length) return null;
-
-    return (
-      users.find(
-        (user) =>
-          user.email &&
-          String(user.email).trim().toLowerCase() ===
-            String(email).trim().toLowerCase()
-      ) || null
-    );
-  };
+  const getCurrentUser = () => currentUser;
 
   const getCurrentResume = () => {
     const seekerId = getSeekerId();
@@ -347,9 +330,7 @@ function SeekerDashboard() {
   };
 
   const logout = () => {
-    localStorage.removeItem("email");
-    localStorage.removeItem("role");
-    localStorage.removeItem("isLoggedIn");
+    authLogout();
     navigate("/");
   };
 
@@ -447,6 +428,19 @@ function SeekerDashboard() {
     </div>
   );
 
+  const filteredJobs = jobs.filter((job) => {
+    const q = searchQuery.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      String(job.title || "").toLowerCase().includes(q) ||
+      String(job.location || "").toLowerCase().includes(q) ||
+      String(job.description || "").toLowerCase().includes(q);
+    const matchesType =
+      !filterJobType ||
+      String(job.jobType || "").toLowerCase() === filterJobType.toLowerCase();
+    return matchesQuery && matchesType;
+  });
+
   return (
     <div className="seeker-dashboard">
       <header className="seeker-header">
@@ -487,6 +481,18 @@ function SeekerDashboard() {
       </nav>
 
       <main className="seeker-content">
+        {banner && (
+          <div className={`seeker-banner seeker-banner-${banner.type}`} role="status">
+            <span>{banner.text}</span>
+            <button
+              type="button"
+              onClick={() => setBanner(null)}
+              style={{ border: "none", background: "transparent", cursor: "pointer", fontWeight: "bold", color: "inherit" }}
+            >
+              ×
+            </button>
+          </div>
+        )}
         {page === "home" && (
           <section>
             <h2>Available Jobs</h2>
@@ -494,13 +500,49 @@ function SeekerDashboard() {
               Explore opportunities and apply for jobs that match your skills.
             </p>
 
+            <div className="seeker-search-bar">
+              <input
+                type="text"
+                placeholder="Search by job title, location, or keyword..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Search jobs"
+              />
+              <select
+                value={filterJobType}
+                onChange={(e) => setFilterJobType(e.target.value)}
+                aria-label="Filter by job type"
+              >
+                <option value="">All Job Types</option>
+                <option value="Full Time">Full Time</option>
+                <option value="Part Time">Part Time</option>
+                <option value="Internship">Internship</option>
+                <option value="Contract">Contract</option>
+              </select>
+              {(searchQuery || filterJobType) && (
+                <button
+                  type="button"
+                  style={{ ...buttonStyle, background: "#e2e8f0", color: "#334155" }}
+                  onClick={() => {
+                    setSearchQuery("");
+                    setFilterJobType("");
+                  }}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+
             {loading ? (
               <p>Loading jobs...</p>
-            ) : jobs.length === 0 ? (
-              <p>No jobs available.</p>
+            ) : filteredJobs.length === 0 ? (
+              <div className="seeker-empty">
+                <h3>No matching jobs</h3>
+                <p>Try clearing your search filters or check back soon for new openings.</p>
+              </div>
             ) : (
               <div className="seeker-job-list">
-                {jobs.map((job) => {
+                {filteredJobs.map((job) => {
                   const seekerId = getSeekerId();
 
                   const alreadyApplied = seekerId != null
@@ -701,13 +743,26 @@ function SeekerDashboard() {
                   <p>
                     <b>Resume File:</b>{" "}
                     {resume.filePath ? (
-                      <a
-                        href={`${API}${resume.filePath}`}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await openResumePdf(getResumeId(resume));
+                          } catch (err) {
+                            setBanner({
+                              type: "error",
+                              text: "Could not open resume PDF. Please re-upload your PDF and try again."
+                            });
+                          }
+                        }}
+                        style={{
+                          ...blueButton,
+                          padding: "6px 14px",
+                          fontSize: "13px"
+                        }}
                       >
                         View Resume PDF
-                      </a>
+                      </button>
                     ) : (
                       "No file uploaded"
                     )}

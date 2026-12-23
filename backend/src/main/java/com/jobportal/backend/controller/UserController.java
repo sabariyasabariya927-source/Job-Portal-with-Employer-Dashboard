@@ -19,6 +19,9 @@ import com.jobportal.backend.entity.Employer;
 import com.jobportal.backend.entity.JobSeeker;
 import com.jobportal.backend.entity.User;
 import com.jobportal.backend.repository.UserRepository;
+import com.jobportal.backend.security.AuthPrincipal;
+import com.jobportal.backend.security.JwtService;
+import com.jobportal.backend.security.SecurityUtils;
 import com.jobportal.backend.service.EmailService;
 import com.jobportal.backend.service.EmployerService;
 import com.jobportal.backend.service.JobSeekerService;
@@ -46,6 +49,9 @@ public class UserController {
     @Autowired
     private EmployerService employerService;
 
+    @Autowired
+    private JwtService jwtService;
+
     @PostMapping("/register")
     public ResponseEntity<?> registerUser(@RequestBody User user) {
 
@@ -55,19 +61,41 @@ public class UserController {
 
             return ResponseEntity.badRequest().body(
                     Map.of("success", false,
-                            "message", "Name, email and password are required"));
+                            "message", "Please enter your name, email address, and password."));
         }
 
+        String name = user.getName().trim();
         String email = user.getEmail().trim();
+
+        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            return ResponseEntity.badRequest().body(
+                    Map.of("success", false,
+                            "message", "Please enter a valid email address."));
+        }
+
+        if (user.getPassword().length() < 8) {
+            return ResponseEntity.badRequest().body(
+                    Map.of("success", false,
+                            "message", "Password must be at least 8 characters long."));
+        }
 
         Optional<User> existingUser = userRepository.findByEmail(email);
 
         if (existingUser.isPresent()) {
+            User existing = existingUser.get();
+            if (existing.isVerified()) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                        Map.of("success", false,
+                                "alreadyVerified", true,
+                                "message", "An account with this email already exists. Please log in."));
+            }
             return ResponseEntity.status(HttpStatus.CONFLICT).body(
                     Map.of("success", false,
-                            "message", "Email already registered"));
+                            "needsVerification", true,
+                            "message", "This email is already registered and waiting for verification. You can resend the verification link below."));
         }
 
+        user.setName(name);
         user.setEmail(email);
 
         String role = user.getRole();
@@ -76,11 +104,14 @@ public class UserController {
             user.setRole("JOBSEEKER");
         } else {
             role = role.trim().toUpperCase();
+            if (role.equals("JOB_SEEKER")) {
+                role = "JOBSEEKER";
+            }
 
             if (!role.equals("JOBSEEKER") && !role.equals("EMPLOYER")) {
                 return ResponseEntity.badRequest().body(
                         Map.of("success", false,
-                                "message", "Invalid role"));
+                                "message", "Please select either Job Seeker or Employer."));
             }
 
             user.setRole(role);
@@ -93,20 +124,6 @@ public class UserController {
         User savedUser = userRepository.save(user);
 
         try {
-            emailService.sendVerificationEmail(
-                    savedUser.getEmail(),
-                    savedUser.getVerificationToken());
-
-        } catch (Exception e) {
-            e.printStackTrace();
-            userRepository.delete(savedUser);
-
-            return ResponseEntity.internalServerError().body(
-                    Map.of("success", false,
-                            "message", "Unable to send verification email"));
-        }
-
-        try {
             jobSeekerService.ensureJobSeekerProfile(savedUser);
             employerService.ensureEmployerProfile(savedUser);
         } catch (Exception e) {
@@ -115,9 +132,111 @@ public class UserController {
                             + savedUser.getId() + ": " + e.getMessage());
         }
 
-        return ResponseEntity.ok(
-                Map.of("success", true,
-                        "message", "Registration successful. Please verify your email."));
+        boolean emailSent = false;
+        try {
+            emailService.sendVerificationEmail(
+                    savedUser.getEmail(),
+                    savedUser.getVerificationToken());
+            emailSent = true;
+        } catch (Exception e) {
+            System.err.println(
+                    "Verification email delivery failed for user "
+                            + savedUser.getId() + ": " + e.getMessage());
+        }
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", true);
+        response.put("verified", false);
+        response.put("emailSent", emailSent);
+        response.put("needsVerification", true);
+        if (emailSent) {
+            response.put("message",
+                    "Account created! We sent a verification link to your email. Please check your inbox and spam folder to verify your account before logging in.");
+        } else {
+            response.put("message",
+                    "Your account has been created safely, but we could not deliver the verification email right now. Your account is still pending verification — you can resend the verification link below or ask an administrator to verify your account.");
+        }
+
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/resend-verification")
+    public ResponseEntity<?> resendVerification(@RequestBody Map<String, String> data) {
+        String email = data.get("email");
+        if (email == null || email.trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(
+                    Map.of("success", false,
+                            "message", "Please enter your email address."));
+        }
+
+        Optional<User> existingUser = userRepository.findByEmail(email.trim());
+
+        if (existingUser.isEmpty()) {
+            return ResponseEntity.ok(
+                    Map.of("success", true,
+                            "emailSent", false,
+                            "message", "If an unverified account exists for this email, a verification link has been sent."));
+        }
+
+        User user = existingUser.get();
+        if (user.isVerified()) {
+            return ResponseEntity.ok(
+                    Map.of("success", true,
+                            "alreadyVerified", true,
+                            "emailSent", false,
+                            "message", "Your email is already verified. You can log in now."));
+        }
+
+        if (user.getVerificationToken() == null || user.getVerificationToken().isBlank()) {
+            user.setVerificationToken(UUID.randomUUID().toString());
+            userRepository.save(user);
+        }
+
+        try {
+            emailService.sendVerificationEmail(user.getEmail(), user.getVerificationToken());
+            return ResponseEntity.ok(
+                    Map.of("success", true,
+                            "emailSent", true,
+                            "message", "A new verification link has been sent. Please check your inbox and spam folder."));
+        } catch (Exception e) {
+            System.err.println(
+                    "Resend verification failed for user " + user.getId() + ": " + e.getMessage());
+            return ResponseEntity.ok(
+                    Map.of("success", false,
+                            "emailSent", false,
+                            "needsVerification", true,
+                            "message", "We could not deliver the verification email right now. Please try again in a few minutes or ask an administrator to verify your account."));
+        }
+    }
+
+    @PatchMapping("/{id}/verify")
+    public ResponseEntity<?> verifyUserByAdmin(@PathVariable Integer id) {
+        Optional<User> existingUser = userRepository.findById(id);
+        if (existingUser.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                    Map.of("success", false,
+                            "message", "User not found."));
+        }
+
+        User user = existingUser.get();
+        user.setVerified(true);
+        user.setVerificationToken(null);
+        userRepository.save(user);
+
+        try {
+            jobSeekerService.ensureJobSeekerProfile(user);
+            employerService.ensureEmployerProfile(user);
+        } catch (Exception e) {
+            System.err.println(
+                    "Role profile creation deferred during admin verify for user "
+                            + user.getId() + ": " + e.getMessage());
+        }
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", true);
+        response.put("message", "User account verified successfully.");
+        response.put("user", safeUserDetails(user));
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/verify")
@@ -127,8 +246,9 @@ public class UserController {
                 userRepository.findByVerificationToken(token);
 
         if (existingUser.isEmpty()) {
-            return ResponseEntity.badRequest().body(
-                    "Invalid or expired verification link.");
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create(frontendUrl + "/?verified=invalid"))
+                    .build();
         }
 
         User user = existingUser.get();
@@ -159,9 +279,41 @@ public class UserController {
                 .toList();
     }
 
+    @GetMapping("/me")
+    public ResponseEntity<?> getCurrentUser() {
+        AuthPrincipal principal = SecurityUtils.currentPrincipal();
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("success", false, "message", "Please log in to continue."));
+        }
+        Optional<User> existing = userRepository.findById(principal.getUserId());
+        if (existing.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("success", false, "message", "User not found."));
+        }
+        User user = existing.get();
+        Map<String, Object> data = safeUserDetails(user);
+        if ("JOBSEEKER".equalsIgnoreCase(user.getRole())) {
+            jobSeekerService.getJobSeekerByUserId(user.getId().longValue())
+                    .ifPresent(s -> data.put("seekerID", s.getSeekerID()));
+        } else if ("EMPLOYER".equalsIgnoreCase(user.getRole())) {
+            employerService.getEmployerByUserId(user.getId().longValue())
+                    .ifPresent(e -> data.put("employerID", e.getEmployerID()));
+        }
+        return ResponseEntity.ok(data);
+    }
+
     @GetMapping("/{email}")
     public ResponseEntity<?> getUserByEmail(
             @PathVariable String email) {
+
+        AuthPrincipal principal = SecurityUtils.currentPrincipal();
+        if (principal == null
+                || (!principal.isAdmin() && !principal.getEmail().equalsIgnoreCase(email.trim()))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                    Map.of("success", false,
+                            "message", "You do not have permission to view this account."));
+        }
 
         Optional<User> existingUser =
                 userRepository.findByEmail(email.trim());
@@ -207,9 +359,6 @@ public class UserController {
                 user.getPassword(),
                 foundUser.getPassword());
 
-        System.out.println("Login: Email found = " + email);
-        System.out.println("Login: Password match = " + passwordMatch);
-
         if (!passwordMatch) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                     Map.of("success", false,
@@ -219,7 +368,9 @@ public class UserController {
         if (!foundUser.isVerified()) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
                     Map.of("success", false,
-                            "message", "Please verify your email before login"));
+                            "needsVerification", true,
+                            "email", foundUser.getEmail(),
+                            "message", "Please verify your email before logging in. You can resend the verification link below or ask an administrator to verify your account."));
         }
 
         if (!passwordService.isEncoded(foundUser.getPassword())) {
@@ -251,11 +402,27 @@ public class UserController {
             }
         }
 
+        Long profileId = null;
+        if (seekerProfile != null) {
+            profileId = seekerProfile.getSeekerID();
+        } else if (employerProfile != null) {
+            profileId = employerProfile.getEmployerID();
+        }
+
+        String token = jwtService.generateToken(
+                foundUser.getId(),
+                foundUser.getEmail(),
+                foundUser.getRole(),
+                profileId);
+
         Map<String, Object> response = new HashMap<>();
         response.put("success", true);
         response.put("message", "Login successful");
         response.put("role", foundUser.getRole());
         response.put("userId", foundUser.getId());
+        response.put("name", foundUser.getName());
+        response.put("email", foundUser.getEmail());
+        response.put("token", token);
         if (seekerProfile != null) {
             response.put("seekerID", seekerProfile.getSeekerID());
         }
@@ -299,16 +466,19 @@ public class UserController {
                         user.getEmail(), token);
 
             } catch (Exception e) {
-                e.printStackTrace();
+                System.err.println(
+                        "Password reset email failed for user "
+                                + user.getId() + ": " + e.getMessage());
 
                 user.setPasswordResetToken(null);
                 user.setPasswordResetExpiry(null);
 
                 userRepository.save(user);
 
-                return ResponseEntity.internalServerError().body(
+                return ResponseEntity.ok(
                         Map.of("success", false,
-                                "message", "Unable to send reset email"));
+                                "emailSent", false,
+                                "message", "We could not deliver the password reset email right now. Please try again in a few minutes or contact support."));
             }
         }
 

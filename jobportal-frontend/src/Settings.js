@@ -6,11 +6,15 @@ function Settings() {
   const role = localStorage.getItem("role") || "ADMIN";
 
   const handleLogout = () => {
+    localStorage.removeItem("token");
     localStorage.removeItem("email");
     localStorage.removeItem("role");
+    localStorage.removeItem("userId");
+    localStorage.removeItem("seekerID");
+    localStorage.removeItem("employerID");
     localStorage.removeItem("isLoggedIn");
 
-    window.location.href = "/";
+    window.location.href = "/login";
   };
 
   return (

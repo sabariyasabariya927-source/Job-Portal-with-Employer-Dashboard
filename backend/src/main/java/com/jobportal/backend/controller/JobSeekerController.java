@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.jobportal.backend.entity.JobSeeker;
+import com.jobportal.backend.security.AuthPrincipal;
+import com.jobportal.backend.security.SecurityUtils;
 import com.jobportal.backend.service.JobSeekerService;
 
 @RestController
@@ -36,22 +39,55 @@ public class JobSeekerController {
     }
 
     @GetMapping("/{id}")
-    public Optional<JobSeeker> getJobSeekerById(@PathVariable Long id) {
-        return service.getJobSeekerById(id);
+    public ResponseEntity<?> getJobSeekerById(@PathVariable Long id) {
+        AuthPrincipal principal = SecurityUtils.currentPrincipal();
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!principal.isAdmin() && !principal.isEmployer()
+                && !(principal.isJobSeeker() && id.equals(principal.getProfileId()))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        return service.getJobSeekerById(id)
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @GetMapping("/user/{userId}")
     public ResponseEntity<?> getJobSeekerByUserId(@PathVariable Long userId) {
+        AuthPrincipal principal = SecurityUtils.currentPrincipal();
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!principal.isAdmin() && principal.getUserId().longValue() != userId) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         return service.getJobSeekerByUserId(userId)
                 .<ResponseEntity<?>>map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @PutMapping("/{id}")
-    public Optional<JobSeeker> updateJobSeeker(
+    public ResponseEntity<?> updateJobSeeker(
             @PathVariable Long id,
             @RequestBody JobSeeker jobSeeker) {
-        return service.updateJobSeeker(id, jobSeeker);
+        AuthPrincipal principal = SecurityUtils.currentPrincipal();
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!principal.isAdmin() && !(principal.isJobSeeker() && id.equals(principal.getProfileId()))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        Optional<JobSeeker> existingOpt = service.getJobSeekerById(id);
+        if (existingOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        if (!principal.isAdmin()) {
+            jobSeeker.setUserID(existingOpt.get().getUserID());
+        }
+        return service.updateJobSeeker(id, jobSeeker)
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @DeleteMapping("/{id}")

@@ -1,8 +1,10 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "./context/AuthContext";
 
 function Sidebar({ activePage = "Dashboard" }) {
   const navigate = useNavigate();
+  const { logout } = useAuth();
 
   const menuItems = [
     { name: "Dashboard", icon: "🏠", path: "/admin-dashboard" },
@@ -19,11 +21,8 @@ function Sidebar({ activePage = "Dashboard" }) {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("email");
-    localStorage.removeItem("role");
-    localStorage.removeItem("isLoggedIn");
-
-    window.location.href = "/";
+    logout();
+    navigate("/login");
   };
 
   return (

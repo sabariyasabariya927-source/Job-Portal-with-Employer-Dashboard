@@ -5,6 +5,8 @@ import API_BASE_URL from "./config/api";
 
 function Users() {
   const [users, setUsers] = useState([]);
+  const [statusMessage, setStatusMessage] = useState(null);
+  const [verifyingId, setVerifyingId] = useState(null);
 
   const fetchUsers = async () => {
     try {
@@ -12,10 +14,31 @@ function Users() {
         `${API_BASE_URL}/api/users`
       );
 
-      console.log("USERS:", response.data);
-      setUsers(response.data);
+      setUsers(response.data || []);
     } catch (error) {
       console.error("USER API ERROR:", error);
+      setStatusMessage({ type: "error", text: "Unable to load users right now." });
+    }
+  };
+
+  const handleVerifyUser = async (user) => {
+    if (!window.confirm(`Verify account for ${user.email}?`)) return;
+    setVerifyingId(user.id);
+    setStatusMessage(null);
+    try {
+      await axios.patch(`${API_BASE_URL}/api/users/${user.id}/verify`);
+      setStatusMessage({
+        type: "success",
+        text: `${user.email} is now verified and can log in.`
+      });
+      await fetchUsers();
+    } catch (error) {
+      setStatusMessage({
+        type: "error",
+        text: "Could not verify this account right now. Please try again."
+      });
+    } finally {
+      setVerifyingId(null);
     }
   };
 
@@ -24,11 +47,15 @@ function Users() {
   }, []);
 
   const handleLogout = () => {
+    localStorage.removeItem("token");
     localStorage.removeItem("email");
     localStorage.removeItem("role");
+    localStorage.removeItem("userId");
+    localStorage.removeItem("seekerID");
+    localStorage.removeItem("employerID");
     localStorage.removeItem("isLoggedIn");
 
-    window.location.href = "/";
+    window.location.href = "/login";
   };
 
   return (
@@ -81,6 +108,22 @@ function Users() {
 
         {/* CONTENT */}
         <div style={{ padding: "30px" }}>
+          {statusMessage && (
+            <div
+              role="status"
+              style={{
+                padding: "12px 16px",
+                borderRadius: "8px",
+                marginBottom: "20px",
+                fontSize: "14px",
+                backgroundColor: statusMessage.type === "success" ? "#e6f7ed" : "#fdecea",
+                color: statusMessage.type === "success" ? "#146c43" : "#842029",
+                border: `1px solid ${statusMessage.type === "success" ? "#badbcc" : "#f5c2c7"}`
+              }}
+            >
+              {statusMessage.text}
+            </div>
+          )}
           {/* USER COUNT */}
           <div
             style={{
@@ -145,6 +188,7 @@ function Users() {
                     <th style={thStyle}>EMAIL</th>
                     <th style={thStyle}>ROLE</th>
                     <th style={thStyle}>STATUS</th>
+                    <th style={thStyle}>ACTION</th>
                   </tr>
                 </thead>
 
@@ -152,7 +196,7 @@ function Users() {
                   {users.length === 0 ? (
                     <tr>
                       <td
-                        colSpan="5"
+                        colSpan="6"
                         style={{
                           padding: "30px",
                           textAlign: "center",
@@ -198,16 +242,39 @@ function Users() {
                         <td style={tdStyle}>
                           <span
                             style={{
-                              backgroundColor:
-                                "#d9f5e5",
-                              color: "#198754",
+                              backgroundColor: user.verified ? "#d9f5e5" : "#fff3cd",
+                              color: user.verified ? "#198754" : "#856404",
                               padding: "6px 12px",
                               borderRadius: "20px",
-                              fontSize: "13px"
+                              fontSize: "13px",
+                              fontWeight: "bold"
                             }}
                           >
-                            Active
+                            {user.verified ? "Verified" : "Pending"}
                           </span>
+                        </td>
+
+                        <td style={tdStyle}>
+                          {user.verified ? (
+                            <span style={{ color: "#64748b", fontSize: "13px" }}>—</span>
+                          ) : (
+                            <button
+                              onClick={() => handleVerifyUser(user)}
+                              disabled={verifyingId === user.id}
+                              style={{
+                                backgroundColor: "#087f75",
+                                color: "white",
+                                border: "none",
+                                padding: "6px 12px",
+                                borderRadius: "5px",
+                                cursor: "pointer",
+                                fontSize: "12px",
+                                fontWeight: "600"
+                              }}
+                            >
+                              {verifyingId === user.id ? "Verifying..." : "Verify"}
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))

@@ -9,26 +9,32 @@ function ForgotPassword() {
     const navigate = useNavigate();
 
     const [email, setEmail] = useState("");
-    const [message, setMessage] = useState("");
+    const [status, setStatus] = useState(null);
     const [loading, setLoading] = useState(false);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        setMessage("");
+        setStatus(null);
         setLoading(true);
 
         try {
             const response = await axios.post(
                 `${API_BASE_URL}/api/users/forgot-password`,
-                { email }
+                { email: email.trim() }
             );
 
-            setMessage(response.data.message);
+            const isError = response.data?.success === false;
+            setStatus({
+                type: isError ? "warning" : "success",
+                text: response.data.message
+            });
         } catch (error) {
-            setMessage(
-                error.response?.data?.message ||
-                "Unable to send reset email. Please try again."
-            );
+            setStatus({
+                type: "error",
+                text:
+                    error.response?.data?.message ||
+                    "We could not process your request right now. Please try again."
+            });
         } finally {
             setLoading(false);
         }
@@ -74,11 +80,27 @@ function ForgotPassword() {
                             </button>
                         </form>
 
-                        {message && <p>{message}</p>}
+                        {status && (
+                            <p
+                                role="status"
+                                style={{
+                                    padding: "10px 12px",
+                                    borderRadius: "8px",
+                                    fontSize: "13px",
+                                    marginTop: "14px",
+                                    backgroundColor: status.type === "success" ? "#e6f7ed" : status.type === "warning" ? "#fff8e1" : "#fdecea",
+                                    color: status.type === "success" ? "#146c43" : status.type === "warning" ? "#7a5200" : "#842029",
+                                    border: `1px solid ${status.type === "success" ? "#badbcc" : status.type === "warning" ? "#ffe69c" : "#f5c2c7"}`
+                                }}
+                            >
+                                {status.text}
+                            </p>
+                        )}
 
                         <button
                             type="button"
                             className="login-button"
+                            style={{ marginTop: "12px" }}
                             onClick={() => navigate("/login")}
                         >
                             Back to Login

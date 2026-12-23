@@ -1,26 +1,31 @@
 import React, { useCallback, useEffect, useState } from "react";
 import axios from "axios";
-import API_BASE_URL from "./config/api";
+import API_BASE_URL, { openResumePdf } from "./config/api";
+import { useAuth } from "./context/AuthContext";
+import { useNavigate } from "react-router-dom";
 
 const API = API_BASE_URL;
 
 function EmployerDashboard() {
+  const navigate = useNavigate();
+  const { logout: authLogout } = useAuth();
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
-  const [users, setUsers] = useState([]);
   const [jobSeekers, setJobSeekers] = useState([]);
   const [resumes, setResumes] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [employerProfile, setEmployerProfile] = useState(null);
   const [showForm, setShowForm] = useState(false);
+  const [editingJobId, setEditingJobId] = useState(null);
   const [selectedResume, setSelectedResume] = useState(null);
+  const [banner, setBanner] = useState(null);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
   const [salary, setSalary] = useState("");
   const [jobType, setJobType] = useState("");
-
-  const email = localStorage.getItem("email");
+  const [categoryID, setCategoryID] = useState("");
 
   const loadData = useCallback(async () => {
     try {
@@ -32,8 +37,8 @@ function EmployerDashboard() {
         `${API}/api/applications`
       );
 
-      const usersResponse = await axios.get(
-        `${API}/api/users`
+      const meResponse = await axios.get(
+        `${API}/api/users/me`
       );
 
       const jobSeekersResponse = await axios.get(
@@ -44,26 +49,19 @@ function EmployerDashboard() {
         `${API}/api/resumes`
       );
 
-      const loadedUsers = usersResponse.data || [];
+      const categoriesResponse = await axios.get(
+        `${API}/api/categories`
+      );
+
+      const me = meResponse.data || null;
 
       setJobs(jobsResponse.data || []);
       setApplications(applicationsResponse.data || []);
-      setUsers(loadedUsers);
       setJobSeekers(jobSeekersResponse.data || []);
       setResumes(resumesResponse.data || []);
+      setCategories(categoriesResponse.data || []);
 
-      const matchedUser = email
-        ? loadedUsers.find(
-            (user) =>
-              user.email &&
-              String(user.email).trim().toLowerCase() ===
-                String(email).trim().toLowerCase()
-          ) || null
-        : null;
-
-      const matchedUserId = matchedUser
-        ? matchedUser.id ?? matchedUser.userID ?? matchedUser.userId
-        : null;
+      const matchedUserId = me ? me.id ?? me.userID ?? me.userId : null;
 
       if (matchedUserId != null) {
         try {
@@ -85,7 +83,7 @@ function EmployerDashboard() {
     } catch (error) {
       console.error("Error loading dashboard:", error);
     }
-  }, [email]);
+  }, []);
 
   useEffect(() => {
     loadData();
@@ -134,11 +132,7 @@ function EmployerDashboard() {
       return seeker.fullName;
     }
 
-    const linkedUser = users.find(
-      (user) => String(user.id) === String(seeker.userID)
-    );
-
-    return linkedUser?.name || seeker.email || "Unknown Applicant";
+    return seeker.email || "Unknown Applicant";
   };
 
   const getResume = (application) => {
@@ -177,18 +171,57 @@ function EmployerDashboard() {
     ).length;
   };
 
+  const resetJobForm = () => {
+    setTitle("");
+    setDescription("");
+    setLocation("");
+    setSalary("");
+    setJobType("");
+    setCategoryID("");
+    setEditingJobId(null);
+    setShowForm(false);
+  };
+
+  const handleEditJob = (job) => {
+    setEditingJobId(job.jobID);
+    setTitle(job.title || "");
+    setDescription(job.description || "");
+    setLocation(job.location || "");
+    setSalary(job.salary != null ? String(job.salary) : "");
+    setJobType(job.jobType || "");
+    setCategoryID(job.categoryID != null ? String(job.categoryID) : "");
+    setShowForm(true);
+    setBanner(null);
+  };
+
+  const handleDeleteJob = async (jobID) => {
+    if (!window.confirm("Delete this job posting?")) return;
+    setBanner(null);
+    try {
+      await axios.delete(`${API}/api/jobs/${jobID}`);
+      setBanner({ type: "success", text: "Job deleted successfully." });
+      await loadData();
+    } catch (error) {
+      setBanner({ type: "error", text: "Could not delete the job. Please try again." });
+    }
+  };
+
   const handlePostJob = async (e) => {
     e.preventDefault();
+    setBanner(null);
 
     if (employerId == null) {
-      alert("Employer profile not found. Please log out and log in again.");
+      setBanner({
+        type: "warning",
+        text: "Employer profile not found. Please log out and log in again."
+      });
       return;
     }
 
     try {
-      const newJob = {
+      const payload = {
         employerID: employerId,
-        categoryID: 1,
+        categoryID: categoryID ? Number(categoryID) : (categories[0]?.categoryID ?? 1),
         title: title.trim(),
         description: description.trim(),
         location: location.trim(),
@@ -196,53 +229,27 @@ function EmployerDashboard() {
         jobType: jobType
       };
 
-      console.log("Posting job:", newJob);
+      if (editingJobId != null) {
+        await axios.put(`${API}/api/jobs/${editingJobId}`, payload, {
+          headers: { "Content-Type": "application/json" }
+        });
+        setBanner({ type: "success", text: "Job updated successfully!" });
+      } else {
+        await axios.post(`${API}/api/jobs/add`, payload, {
+          headers: { "Content-Type": "application/json" }
+        });
+        setBanner({ type: "success", text: "Job posted successfully!" });
+      }
 
-      const response = await axios.post(
-        `${API}/api/jobs/add`,
-        newJob,
-        {
-          headers: {
-            "Content-Type": "application/json"
-          }
-        }
-      );
-
-      console.log("Job response:", response.data);
-
-      alert("Job Posted Successfully!");
-
-      setTitle("");
-      setDescription("");
-      setLocation("");
-      setSalary("");
-      setJobType("");
-
-      setShowForm(false);
-
+      resetJobForm();
       await loadData();
 
     } catch (error) {
-      console.error("Error posting job:", error);
-
-      if (error.response) {
-        console.error("Status:", error.response.status);
-        console.error("Data:", error.response.data);
-
-        alert(
-          "Job posting failed!\n\nBackend Error:\n" +
-          JSON.stringify(error.response.data)
-        );
-      } else if (error.request) {
-        alert(
-          "Job posting failed!\n\nBackend is not reachable.\nMake sure Spring Boot is running on port 8081."
-        );
-      } else {
-        alert(
-          "Job posting failed!\n\n" +
-          error.message
-        );
-      }
+      console.error("Error saving job:", error);
+      setBanner({
+        type: "error",
+        text: "Could not save the job right now. Please check your details and try again."
+      });
     }
   };
 
@@ -280,11 +287,8 @@ function EmployerDashboard() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("email");
-    localStorage.removeItem("role");
-    localStorage.removeItem("isLoggedIn");
-
-    window.location.href = "/";
+    authLogout();
+    navigate("/login");
   };
 
   return (
@@ -336,7 +340,27 @@ function EmployerDashboard() {
         </button>
       </div>
 
-      <div style={{ padding: "30px" }}>
+      <div style={{ padding: "24px" }}>
+
+        {banner && (
+          <div
+            role="status"
+            style={{
+              backgroundColor:
+                banner.type === "success" ? "#e6f7ed" : banner.type === "warning" ? "#fff8e1" : "#fdecea",
+              color:
+                banner.type === "success" ? "#146c43" : banner.type === "warning" ? "#7a5200" : "#842029",
+              border: `1px solid ${
+                banner.type === "success" ? "#badbcc" : banner.type === "warning" ? "#ffe69c" : "#f5c2c7"
+              }`,
+              padding: "12px 16px",
+              borderRadius: "8px",
+              marginBottom: "18px"
+            }}
+          >
+            {banner.text}
+          </div>
+        )}
 
         {employerId == null && (
           <div
@@ -365,7 +389,14 @@ function EmployerDashboard() {
           </h2>
 
           <button
-            onClick={() => setShowForm(!showForm)}
+            onClick={() => {
+              if (showForm && editingJobId == null) {
+                resetJobForm();
+              } else {
+                resetJobForm();
+                setShowForm(true);
+              }
+            }}
             style={{
               backgroundColor: "#198754",
               color: "white",
@@ -391,7 +422,7 @@ function EmployerDashboard() {
             }}
           >
             <h2>
-              📝 Post New Job
+              {editingJobId != null ? "✏️ Edit Job" : "📝 Post New Job"}
             </h2>
 
             <form onSubmit={handlePostJob}>
@@ -442,6 +473,22 @@ function EmployerDashboard() {
                 style={inputStyle}
               />
 
+              {categories.length > 0 && (
+                <select
+                  value={categoryID}
+                  onChange={(e) => setCategoryID(e.target.value)}
+                  style={inputStyle}
+                  aria-label="Job category"
+                >
+                  <option value="">Select Category</option>
+                  {categories.map((cat) => (
+                    <option key={cat.categoryID} value={cat.categoryID}>
+                      {cat.categoryName}
+                    </option>
+                  ))}
+                </select>
+              )}
+
               <select
                 value={jobType}
                 onChange={(e) =>
@@ -484,14 +531,12 @@ function EmployerDashboard() {
                   marginRight: "10px"
                 }}
               >
-                Post Job
+                {editingJobId != null ? "Update Job" : "Post Job"}
               </button>
 
               <button
                 type="button"
-                onClick={() =>
-                  setShowForm(false)
-                }
+                onClick={resetJobForm}
                 style={{
                   backgroundColor: "#6c757d",
                   color: "white",
@@ -512,7 +557,7 @@ function EmployerDashboard() {
           style={{
             display: "grid",
             gridTemplateColumns:
-              "repeat(4, 1fr)",
+              "repeat(auto-fit, minmax(180px, 1fr))",
             gap: "20px",
             marginTop: "25px"
           }}
@@ -550,6 +595,7 @@ function EmployerDashboard() {
             📋 Posted Jobs
           </h2>
 
+          <div style={{ overflowX: "auto" }}>
           <table style={tableStyle}>
 
             <thead>
@@ -572,12 +618,21 @@ function EmployerDashboard() {
                 <th style={thStyle}>
                   Job Type
                 </th>
+                <th style={thStyle}>
+                  Actions
+                </th>
               </tr>
             </thead>
 
             <tbody>
 
-              {employerJobs.map((job) => (
+              {employerJobs.length === 0 ? (
+                <tr>
+                  <td colSpan="6" style={{ ...tdStyle, textAlign: "center", color: "#64748b" }}>
+                    No jobs posted yet. Click &ldquo;+ Post New Job&rdquo; to create your first listing.
+                  </td>
+                </tr>
+              ) : employerJobs.map((job) => (
                 <tr key={job.jobID}>
 
                   <td style={tdStyle}>
@@ -601,12 +656,45 @@ function EmployerDashboard() {
                       "Not Specified"}
                   </td>
 
+                  <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>
+                    <button
+                      onClick={() => handleEditJob(job)}
+                      style={{
+                        backgroundColor: "#0d6efd",
+                        color: "white",
+                        border: "none",
+                        padding: "6px 12px",
+                        borderRadius: "5px",
+                        cursor: "pointer",
+                        marginRight: "6px",
+                        fontSize: "12px"
+                      }}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => handleDeleteJob(job.jobID)}
+                      style={{
+                        backgroundColor: "#dc3545",
+                        color: "white",
+                        border: "none",
+                        padding: "6px 12px",
+                        borderRadius: "5px",
+                        cursor: "pointer",
+                        fontSize: "12px"
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </td>
+
                 </tr>
               ))}
 
             </tbody>
 
           </table>
+          </div>
 
         </div>
 
@@ -616,6 +704,7 @@ function EmployerDashboard() {
             📄 Recent Applications
           </h2>
 
+          <div style={{ overflowX: "auto" }}>
           <table style={tableStyle}>
 
             <thead>
@@ -709,6 +798,10 @@ function EmployerDashboard() {
                           Under Review
                         </option>
 
+                        <option value="Shortlisted">
+                          Shortlisted
+                        </option>
+
                         <option value="Selected">
                           Selected
                         </option>
@@ -751,6 +844,7 @@ function EmployerDashboard() {
             </tbody>
 
           </table>
+          </div>
 
         </div>
 
@@ -823,13 +917,30 @@ function EmployerDashboard() {
 
                 {selectedResume.filePath ? (
 
-                  <a
-                    href={`${API}${selectedResume.filePath}`}
-                    target="_blank"
-                    rel="noreferrer"
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await openResumePdf(selectedResume.resumeID);
+                      } catch (err) {
+                        setBanner({
+                          type: "error",
+                          text: "Could not open the candidate's resume PDF right now."
+                        });
+                      }
+                    }}
+                    style={{
+                      backgroundColor: "#0d6efd",
+                      color: "white",
+                      border: "none",
+                      padding: "6px 12px",
+                      borderRadius: "5px",
+                      cursor: "pointer",
+                      fontSize: "13px"
+                    }}
                   >
-                    View Resume 📄
-                  </a>
+                    View Resume PDF
+                  </button>
 
                 ) : (
                   "No file uploaded"

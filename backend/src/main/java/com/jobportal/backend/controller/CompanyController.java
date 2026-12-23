@@ -2,13 +2,18 @@
 package com.jobportal.backend.controller;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.jobportal.backend.entity.Company;
 import com.jobportal.backend.repository.CompanyRepository;
+import com.jobportal.backend.security.AuthPrincipal;
+import com.jobportal.backend.security.SecurityUtils;
 
 @RestController
 @RequestMapping("/api/companies")
@@ -18,9 +23,22 @@ public class CompanyController {
     private CompanyRepository repo;
 
     @PostMapping("/add")
-    public Company addCompany(@RequestBody Company company) {
+    public ResponseEntity<?> addCompany(@RequestBody Company company) {
+        AuthPrincipal principal = SecurityUtils.currentPrincipal();
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (principal.isEmployer()) {
+            if (principal.getProfileId() == null) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("success", false, "message", "Employer profile not initialized."));
+            }
+            company.setEmployerID(principal.getProfileId().intValue());
+        } else if (!principal.isAdmin()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         company.setCompanyNameDb(company.getCompanyName());
-        return repo.save(company);
+        return ResponseEntity.ok(repo.save(company));
     }
 
     @GetMapping
@@ -34,27 +52,57 @@ public class CompanyController {
     }
 
     @PutMapping("/{id}")
-    public Company updateCompany(@PathVariable Long id,
-                                 @RequestBody Company company) {
-        Company existing = repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Company not found"));
+    public ResponseEntity<?> updateCompany(@PathVariable Long id,
+                                           @RequestBody Company company) {
+        AuthPrincipal principal = SecurityUtils.currentPrincipal();
+        Optional<Company> existingOpt = repo.findById(id);
+        if (existingOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        Company existing = existingOpt.get();
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!principal.isAdmin() && !isOwningEmployer(principal, existing)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("success", false, "message", "You can only update your own company."));
+        }
 
-        existing.setEmployerID(company.getEmployerID());
+        if (principal.isAdmin() && company.getEmployerID() != null) {
+            existing.setEmployerID(company.getEmployerID());
+        }
         existing.setCategoryID(company.getCategoryID());
         existing.setCompanyName(company.getCompanyName());
         existing.setDescription(company.getDescription());
         existing.setLocation(company.getLocation());
         existing.setWebsite(company.getWebsite());
 
-        return repo.save(existing);
+        return ResponseEntity.ok(repo.save(existing));
     }
 
     @DeleteMapping("/{id}")
-    public String deleteCompany(@PathVariable Long id) {
-        Company company = repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Company not found"));
+    public ResponseEntity<?> deleteCompany(@PathVariable Long id) {
+        AuthPrincipal principal = SecurityUtils.currentPrincipal();
+        Optional<Company> existingOpt = repo.findById(id);
+        if (existingOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!principal.isAdmin() && !isOwningEmployer(principal, existingOpt.get())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("success", false, "message", "You can only delete your own company."));
+        }
 
-        repo.delete(company);
-        return "Company deleted successfully!";
+        repo.delete(existingOpt.get());
+        return ResponseEntity.ok("Company deleted successfully!");
+    }
+
+    private boolean isOwningEmployer(AuthPrincipal principal, Company company) {
+        return principal.isEmployer()
+                && principal.getProfileId() != null
+                && company.getEmployerID() != null
+                && principal.getProfileId().longValue() == company.getEmployerID().longValue();
     }
 }

@@ -23,6 +23,9 @@ public class EmailService {
     @Value("${app.frontend-url:https://magenta-platypus-752473.netlify.app}")
     private String frontendUrl;
 
+    @Value("${app.mail-from:Job Portal <onboarding@resend.dev>}")
+    private String mailFrom;
+
     private final HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
@@ -59,7 +62,7 @@ public class EmailService {
         }
 
         String body = "{"
-                + "\"from\":\"Job Portal <onboarding@resend.dev>\","
+                + "\"from\":\"" + escapeJson(mailFrom) + "\","
                 + "\"to\":[\"" + escapeJson(email) + "\"],"
                 + "\"subject\":\"" + escapeJson(subject) + "\","
                 + "\"text\":\"" + escapeJson(message) + "\""
