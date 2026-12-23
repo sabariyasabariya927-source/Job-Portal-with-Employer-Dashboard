@@ -135,32 +135,55 @@ Never commit `.env` files or real credentials. See [`backend/.env.example`](back
 
 ## Local Setup
 
-### Backend
-```bash
-cd backend
-# Copy .env.example and export the required environment variables
-mvn spring-boot:run
+### Prerequisites
+- **Java 21** (JDK 21) & Maven (`mvn`)
+- **Node.js 18+** & `npm`
+- **MySQL 8+** or **TiDB Cloud** database named `jobportal`
+
+### 1. Backend (`http://localhost:8080`)
+Copy [`backend/.env.example`](backend/.env.example) as a reference and set the environment variables in your terminal before running (never commit real secrets).
+
+**Windows PowerShell example:**
+```powershell
+$env:DB_HOST="localhost"
+$env:DB_PORT="3306"
+$env:DB_NAME="jobportal"
+$env:DB_USERNAME="your-db-username"
+$env:DB_PASSWORD="your-db-password"
+$env:DB_SSL_MODE="DISABLED"        # Use REQUIRED for TiDB Cloud (port 4000)
+$env:DDL_AUTO="none"               # Use 'update' only for a fresh local DB
+$env:PORT="8080"
+$env:APP_BACKEND_URL="http://localhost:8080"
+$env:APP_FRONTEND_URL="http://localhost:3000"
+$env:CORS_ALLOWED_ORIGINS="http://localhost:3000"
+$env:JWT_SECRET="replace-with-a-strong-random-secret-at-least-32-chars"
+# Optional: $env:RESEND_API_KEY="your-resend-api-key"
+
+mvn -f backend/pom.xml spring-boot:run
 ```
 
-Run backend unit tests and packaging:
+Run backend unit/security tests and packaging:
 ```bash
 mvn -f backend/pom.xml test
 mvn -f backend/pom.xml clean package -DskipTests
 ```
 
-### Frontend
+### 2. Frontend (`http://localhost:3000`)
 ```bash
 cd jobportal-frontend
-cp .env.example .env.local   # Edit REACT_APP_API_URL if pointing to local backend
+cp .env.example .env.local   # Sets REACT_APP_API_URL=http://localhost:8080
 npm install
 npm start
 ```
 
-Run frontend tests and production build (matching Netlify `CI=true`):
+Run frontend tests and production build:
 ```bash
 CI=true npm --prefix jobportal-frontend test -- --watchAll=false
 CI=true npm --prefix jobportal-frontend run build
 ```
+
+### 3. Database Helper Scripts (Optional)
+`check-db.js`, `check-user.js`, and `list-users.js` read `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`, and `DB_SSL_MODE` from environment variables (no hardcoded hosts or passwords).
 
 ---
 
