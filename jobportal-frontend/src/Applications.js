@@ -7,18 +7,22 @@ function Applications() {
   const [applications, setApplications] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [users, setUsers] = useState([]);
+  const [jobSeekers, setJobSeekers] = useState([]);
 
   const fetchData = async () => {
     try {
-      const [applicationsRes, jobsRes, usersRes] = await Promise.all([
-        axios.get(`${API_BASE_URL}/api/applications`),
-        axios.get(`${API_BASE_URL}/api/jobs`),
-        axios.get(`${API_BASE_URL}/api/users`)
-      ]);
+      const [applicationsRes, jobsRes, usersRes, jobSeekersRes] =
+        await Promise.all([
+          axios.get(`${API_BASE_URL}/api/applications`),
+          axios.get(`${API_BASE_URL}/api/jobs`),
+          axios.get(`${API_BASE_URL}/api/users`),
+          axios.get(`${API_BASE_URL}/api/jobseekers`)
+        ]);
 
       setApplications(applicationsRes.data);
       setJobs(jobsRes.data);
       setUsers(usersRes.data);
+      setJobSeekers(jobSeekersRes.data || []);
     } catch (error) {
       console.error("APPLICATION API ERROR:", error);
     }
@@ -34,8 +38,23 @@ function Applications() {
   };
 
   const getSeekerName = (seekerID) => {
-    const user = users.find((user) => user.id === seekerID);
-    return user ? user.name : "Unknown User";
+    const seeker = jobSeekers.find(
+      (item) => String(item.seekerID) === String(seekerID)
+    );
+
+    if (!seeker) {
+      return "Unknown User";
+    }
+
+    if (seeker.fullName) {
+      return seeker.fullName;
+    }
+
+    const linkedUser = users.find(
+      (user) => String(user.id) === String(seeker.userID)
+    );
+
+    return linkedUser?.name || seeker.email || "Unknown User";
   };
 
   const handleDelete = async (applicationID) => {

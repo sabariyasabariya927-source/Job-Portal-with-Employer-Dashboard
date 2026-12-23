@@ -15,9 +15,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import com.jobportal.backend.entity.Employer;
+import com.jobportal.backend.entity.JobSeeker;
 import com.jobportal.backend.entity.User;
 import com.jobportal.backend.repository.UserRepository;
 import com.jobportal.backend.service.EmailService;
+import com.jobportal.backend.service.EmployerService;
+import com.jobportal.backend.service.JobSeekerService;
 import com.jobportal.backend.service.PasswordService;
 
 @RestController
@@ -35,6 +39,12 @@ public class UserController {
 
     @Autowired
     private PasswordService passwordService;
+
+    @Autowired
+    private JobSeekerService jobSeekerService;
+
+    @Autowired
+    private EmployerService employerService;
 
     @PostMapping("/register")
     public ResponseEntity<?> registerUser(@RequestBody User user) {
@@ -96,6 +106,15 @@ public class UserController {
                             "message", "Unable to send verification email"));
         }
 
+        try {
+            jobSeekerService.ensureJobSeekerProfile(savedUser);
+            employerService.ensureEmployerProfile(savedUser);
+        } catch (Exception e) {
+            System.err.println(
+                    "Role profile creation deferred for user "
+                            + savedUser.getId() + ": " + e.getMessage());
+        }
+
         return ResponseEntity.ok(
                 Map.of("success", true,
                         "message", "Registration successful. Please verify your email."));
@@ -116,6 +135,15 @@ public class UserController {
         user.setVerified(true);
         user.setVerificationToken(null);
         userRepository.save(user);
+
+        try {
+            jobSeekerService.ensureJobSeekerProfile(user);
+            employerService.ensureEmployerProfile(user);
+        } catch (Exception e) {
+            System.err.println(
+                    "Role profile creation deferred during verify for user "
+                            + user.getId() + ": " + e.getMessage());
+        }
 
         return ResponseEntity.status(HttpStatus.FOUND)
                 .location(URI.create(frontendUrl + "/?verified=true"))
@@ -201,10 +229,41 @@ public class UserController {
             userRepository.save(foundUser);
         }
 
-        return ResponseEntity.ok(
-                Map.of("success", true,
-                        "message", "Login successful",
-                        "role", foundUser.getRole()));
+        JobSeeker seekerProfile = null;
+        if ("JOBSEEKER".equalsIgnoreCase(foundUser.getRole())) {
+            try {
+                seekerProfile = jobSeekerService.ensureJobSeekerProfile(foundUser);
+            } catch (Exception e) {
+                System.err.println(
+                        "Unable to ensure JobSeeker profile on login for user "
+                                + foundUser.getId() + ": " + e.getMessage());
+            }
+        }
+
+        Employer employerProfile = null;
+        if ("EMPLOYER".equalsIgnoreCase(foundUser.getRole())) {
+            try {
+                employerProfile = employerService.ensureEmployerProfile(foundUser);
+            } catch (Exception e) {
+                System.err.println(
+                        "Unable to ensure Employer profile on login for user "
+                                + foundUser.getId() + ": " + e.getMessage());
+            }
+        }
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", true);
+        response.put("message", "Login successful");
+        response.put("role", foundUser.getRole());
+        response.put("userId", foundUser.getId());
+        if (seekerProfile != null) {
+            response.put("seekerID", seekerProfile.getSeekerID());
+        }
+        if (employerProfile != null) {
+            response.put("employerID", employerProfile.getEmployerID());
+        }
+
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/forgot-password")

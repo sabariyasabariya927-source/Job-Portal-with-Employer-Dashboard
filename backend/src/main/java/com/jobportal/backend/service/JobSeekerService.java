@@ -6,8 +6,10 @@ import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.jobportal.backend.entity.JobSeeker;
+import com.jobportal.backend.entity.User;
 import com.jobportal.backend.repository.JobSeekerRepository;
 
 @Service
@@ -26,6 +28,38 @@ public class JobSeekerService {
 
     public Optional<JobSeeker> getJobSeekerById(Long id) {
         return repo.findById(id);
+    }
+
+    public Optional<JobSeeker> getJobSeekerByUserId(Long userId) {
+        if (userId == null) {
+            return Optional.empty();
+        }
+        return repo.findFirstByUserIDOrderBySeekerIDAsc(userId);
+    }
+
+    @Transactional
+    public JobSeeker ensureJobSeekerProfile(User user) {
+        if (user == null || user.getId() == null) {
+            return null;
+        }
+        if (user.getRole() == null
+                || !"JOBSEEKER".equalsIgnoreCase(user.getRole().trim())) {
+            return null;
+        }
+
+        Long userId = user.getId().longValue();
+        Optional<JobSeeker> existing =
+                repo.findFirstByUserIDOrderBySeekerIDAsc(userId);
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+
+        JobSeeker profile = new JobSeeker(
+                userId,
+                user.getName(),
+                user.getEmail()
+        );
+        return repo.save(profile);
     }
 
     public Optional<JobSeeker> updateJobSeeker(Long id, JobSeeker newData) {

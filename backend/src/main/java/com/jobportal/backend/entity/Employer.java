@@ -14,8 +14,8 @@ public class Employer {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "EmployerID")
-    private Integer employerID;
+    @Column(name = "employerid")
+    private Long employerID;
 
     @Column(name = "userid", nullable = false)
     private Long userID;
@@ -23,16 +23,16 @@ public class Employer {
     @Column(name = "CompanyName", nullable = false, length = 150)
     private String companyName;
 
-    @Column(name = "CompanyDescription")
+    @Column(name = "CompanyDescription", length = 255)
     private String companyDescription;
 
-    @Column(name = "Location", length = 100)
+    @Column(name = "location", nullable = false, length = 100)
     private String location;
 
-    @Column(name = "company_name", nullable = false)
+    @Column(name = "company_name", nullable = false, length = 150)
     private String companyNameDb;
 
-    @Column(name = "company_description")
+    @Column(name = "company_description", length = 500)
     private String companyDescriptionDb;
 
     public Employer() {
@@ -48,11 +48,11 @@ public class Employer {
         this.companyDescriptionDb = companyDescription;
     }
 
-    public Integer getEmployerID() {
+    public Long getEmployerID() {
         return employerID;
     }
 
-    public void setEmployerID(Integer employerID) {
+    public void setEmployerID(Long employerID) {
         this.employerID = employerID;
     }
 

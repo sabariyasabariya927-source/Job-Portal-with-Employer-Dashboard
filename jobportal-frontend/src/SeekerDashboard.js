@@ -13,6 +13,7 @@ function SeekerDashboard() {
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState([]);
   const [resumes, setResumes] = useState([]);
+  const [seekerProfile, setSeekerProfile] = useState(null);
   const [page, setPage] = useState("home");
 
   const [editMode, setEditMode] = useState(false);
@@ -41,30 +42,63 @@ function SeekerDashboard() {
           axios.get(`${API}/api/applications`)
         ]);
 
+      const loadedUsers = usersResponse.data || [];
+
       setJobs(jobsResponse.data || []);
-      setUsers(usersResponse.data || []);
+      setUsers(loadedUsers);
       setResumes(resumesResponse.data || []);
       setApplications(applicationsResponse.data || []);
+
+      const matchedUser = email
+        ? loadedUsers.find(
+            (user) =>
+              user.email &&
+              String(user.email).trim().toLowerCase() ===
+                String(email).trim().toLowerCase()
+          ) || null
+        : null;
+
+      const matchedUserId = matchedUser
+        ? matchedUser.id ?? matchedUser.userID ?? matchedUser.userId
+        : null;
+
+      if (matchedUserId != null) {
+        try {
+          const profileResponse = await axios.get(
+            `${API}/api/jobseekers/user/${matchedUserId}`
+          );
+          setSeekerProfile(profileResponse.data || null);
+        } catch (profileError) {
+          if (profileError.response?.status === 404) {
+            setSeekerProfile(null);
+          } else {
+            console.error("Error fetching job seeker profile:", profileError);
+            setSeekerProfile(null);
+          }
+        }
+      } else {
+        setSeekerProfile(null);
+      }
     } catch (error) {
       console.error("Error fetching data:", error);
       alert("Unable to load data. Please check the backend connection.");
     } finally {
       setLoading(false);
     }
-  }, [API]);
+  }, [API, email]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
 
-  const getUserId = (user) => {
-    if (!user) return null;
-    return user.id ?? user.userID ?? user.userId;
-  };
-
   const getResumeId = (resume) => {
     if (!resume) return null;
     return resume.resumeID ?? resume.resumeId ?? resume.id;
+  };
+
+  const getSeekerId = () => {
+    if (!seekerProfile) return null;
+    return seekerProfile.seekerID ?? seekerProfile.seekerId ?? null;
   };
 
   const getCurrentUser = () => {
@@ -81,30 +115,26 @@ function SeekerDashboard() {
   };
 
   const getCurrentResume = () => {
-    const user = getCurrentUser();
-    if (!user) return null;
-
-    const userId = getUserId(user);
+    const seekerId = getSeekerId();
+    if (seekerId == null) return null;
 
     return (
       resumes.find(
         (resume) =>
           String(resume.seekerID ?? resume.seekerId) ===
-          String(userId)
+          String(seekerId)
       ) || null
     );
   };
 
   const getMyApplications = () => {
-    const user = getCurrentUser();
-    if (!user) return [];
-
-    const userId = getUserId(user);
+    const seekerId = getSeekerId();
+    if (seekerId == null) return [];
 
     return applications.filter(
       (application) =>
         String(application.seekerID ?? application.seekerId) ===
-        String(userId)
+        String(seekerId)
     );
   };
 
@@ -122,7 +152,12 @@ function SeekerDashboard() {
         return;
       }
 
-      const userId = getUserId(user);
+      const seekerId = getSeekerId();
+      if (seekerId == null) {
+        alert("Job seeker profile not found. Please log out and log in again.");
+        return;
+      }
+
       const resume = getCurrentResume();
 
       if (!resume) {
@@ -135,7 +170,7 @@ function SeekerDashboard() {
           String(application.jobID ?? application.jobId) ===
             String(jobID) &&
           String(application.seekerID ?? application.seekerId) ===
-            String(userId)
+            String(seekerId)
       );
 
       if (alreadyApplied) {
@@ -145,7 +180,7 @@ function SeekerDashboard() {
 
       const application = {
         jobID,
-        seekerID: userId,
+        seekerID: seekerId,
         resumeID: getResumeId(resume),
         status: "Applied"
       };
@@ -169,13 +204,19 @@ function SeekerDashboard() {
         return;
       }
 
+      const seekerId = getSeekerId();
+      if (seekerId == null) {
+        alert("Job seeker profile not found. Please log out and log in again.");
+        return;
+      }
+
       if (!education.trim() || !skills.trim() || !experience.trim()) {
         alert("Please fill all resume details!");
         return;
       }
 
       const newResume = {
-        seekerID: getUserId(user),
+        seekerID: seekerId,
         filePath: null,
         skills,
         education,
@@ -460,16 +501,15 @@ function SeekerDashboard() {
             ) : (
               <div className="seeker-job-list">
                 {jobs.map((job) => {
-                  const user = getCurrentUser();
-                  const userId = getUserId(user);
+                  const seekerId = getSeekerId();
 
-                  const alreadyApplied = user
+                  const alreadyApplied = seekerId != null
                     ? applications.some(
                         (application) =>
                           String(application.jobID ?? application.jobId) ===
                             String(job.jobID ?? job.jobId) &&
                           String(application.seekerID ?? application.seekerId) ===
-                            String(userId)
+                            String(seekerId)
                       )
                     : false;
 
@@ -604,6 +644,15 @@ function SeekerDashboard() {
                   <div className="seeker-empty">
                     <h3>User not found</h3>
                     <p>Logged in email: {email}</p>
+                  </div>
+                );
+              }
+
+              if (getSeekerId() == null) {
+                return (
+                  <div className="seeker-empty">
+                    <h3>Job seeker profile not found</h3>
+                    <p>Please log out and log in again to initialize your profile.</p>
                   </div>
                 );
               }

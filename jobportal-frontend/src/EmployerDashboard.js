@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import API_BASE_URL from "./config/api";
 
@@ -8,7 +8,9 @@ function EmployerDashboard() {
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
   const [users, setUsers] = useState([]);
+  const [jobSeekers, setJobSeekers] = useState([]);
   const [resumes, setResumes] = useState([]);
+  const [employerProfile, setEmployerProfile] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [selectedResume, setSelectedResume] = useState(null);
 
@@ -18,11 +20,9 @@ function EmployerDashboard() {
   const [salary, setSalary] = useState("");
   const [jobType, setJobType] = useState("");
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  const email = localStorage.getItem("email");
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const jobsResponse = await axios.get(
         `${API}/api/jobs`
@@ -36,18 +36,82 @@ function EmployerDashboard() {
         `${API}/api/users`
       );
 
+      const jobSeekersResponse = await axios.get(
+        `${API}/api/jobseekers`
+      );
+
       const resumesResponse = await axios.get(
         `${API}/api/resumes`
       );
 
-      setJobs(jobsResponse.data);
-      setApplications(applicationsResponse.data);
-      setUsers(usersResponse.data);
-      setResumes(resumesResponse.data);
+      const loadedUsers = usersResponse.data || [];
+
+      setJobs(jobsResponse.data || []);
+      setApplications(applicationsResponse.data || []);
+      setUsers(loadedUsers);
+      setJobSeekers(jobSeekersResponse.data || []);
+      setResumes(resumesResponse.data || []);
+
+      const matchedUser = email
+        ? loadedUsers.find(
+            (user) =>
+              user.email &&
+              String(user.email).trim().toLowerCase() ===
+                String(email).trim().toLowerCase()
+          ) || null
+        : null;
+
+      const matchedUserId = matchedUser
+        ? matchedUser.id ?? matchedUser.userID ?? matchedUser.userId
+        : null;
+
+      if (matchedUserId != null) {
+        try {
+          const employerResponse = await axios.get(
+            `${API}/api/employers/user/${matchedUserId}`
+          );
+          setEmployerProfile(employerResponse.data || null);
+        } catch (employerError) {
+          if (employerError.response?.status === 404) {
+            setEmployerProfile(null);
+          } else {
+            console.error("Error loading employer profile:", employerError);
+            setEmployerProfile(null);
+          }
+        }
+      } else {
+        setEmployerProfile(null);
+      }
     } catch (error) {
       console.error("Error loading dashboard:", error);
     }
+  }, [email]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const getEmployerId = () => {
+    if (!employerProfile) return null;
+    return employerProfile.employerID ?? employerProfile.employerId ?? null;
   };
+
+  const employerId = getEmployerId();
+
+  const employerJobs =
+    employerId != null
+      ? jobs.filter(
+          (job) => String(job.employerID) === String(employerId)
+        )
+      : [];
+
+  const employerJobIds = new Set(
+    employerJobs.map((job) => String(job.jobID))
+  );
+
+  const employerApplications = applications.filter((application) =>
+    employerJobIds.has(String(application.jobID))
+  );
 
   const getJobTitle = (jobID) => {
     const job = jobs.find(
@@ -58,22 +122,47 @@ function EmployerDashboard() {
   };
 
   const getApplicantName = (seekerID) => {
-    const user = users.find(
-      (user) => String(user.id) === String(seekerID)
+    const seeker = jobSeekers.find(
+      (item) => String(item.seekerID) === String(seekerID)
     );
 
-    return user ? user.name : "Unknown Applicant";
+    if (!seeker) {
+      return "Unknown Applicant";
+    }
+
+    if (seeker.fullName) {
+      return seeker.fullName;
+    }
+
+    const linkedUser = users.find(
+      (user) => String(user.id) === String(seeker.userID)
+    );
+
+    return linkedUser?.name || seeker.email || "Unknown Applicant";
   };
 
-  const getResume = (seekerID) => {
-    return resumes.find(
-      (resume) =>
-        String(resume.seekerID) === String(seekerID)
+  const getResume = (application) => {
+    if (!application) return null;
+
+    if (application.resumeID != null) {
+      return (
+        resumes.find(
+          (resume) =>
+            String(resume.resumeID) === String(application.resumeID)
+        ) || null
+      );
+    }
+
+    return (
+      resumes.find(
+        (resume) =>
+          String(resume.seekerID) === String(application.seekerID)
+      ) || null
     );
   };
 
-  const viewResume = (seekerID) => {
-    const resume = getResume(seekerID);
+  const viewResume = (application) => {
+    const resume = getResume(application);
 
     if (resume) {
       setSelectedResume(resume);
@@ -83,7 +172,7 @@ function EmployerDashboard() {
   };
 
   const getStatusCount = (status) => {
-    return applications.filter(
+    return employerApplications.filter(
       (application) => application.status === status
     ).length;
   };
@@ -91,9 +180,14 @@ function EmployerDashboard() {
   const handlePostJob = async (e) => {
     e.preventDefault();
 
+    if (employerId == null) {
+      alert("Employer profile not found. Please log out and log in again.");
+      return;
+    }
+
     try {
       const newJob = {
-        employerID: 1,
+        employerID: employerId,
         categoryID: 1,
         title: title.trim(),
         description: description.trim(),
@@ -243,6 +337,21 @@ function EmployerDashboard() {
       </div>
 
       <div style={{ padding: "30px" }}>
+
+        {employerId == null && (
+          <div
+            style={{
+              backgroundColor: "#fff3cd",
+              color: "#856404",
+              border: "1px solid #ffe69c",
+              padding: "12px 16px",
+              borderRadius: "8px",
+              marginBottom: "20px"
+            }}
+          >
+            Employer profile not found. Please log out and log in again to initialize your profile.
+          </div>
+        )}
 
         <div
           style={{
@@ -411,12 +520,12 @@ function EmployerDashboard() {
 
           <div style={cardStyle}>
             <h3>Total Jobs</h3>
-            <h1>{jobs.length}</h1>
+            <h1>{employerJobs.length}</h1>
           </div>
 
           <div style={cardStyle}>
             <h3>Total Applications</h3>
-            <h1>{applications.length}</h1>
+            <h1>{employerApplications.length}</h1>
           </div>
 
           <div style={cardStyle}>
@@ -468,7 +577,7 @@ function EmployerDashboard() {
 
             <tbody>
 
-              {jobs.map((job) => (
+              {employerJobs.map((job) => (
                 <tr key={job.jobID}>
 
                   <td style={tdStyle}>
@@ -544,7 +653,7 @@ function EmployerDashboard() {
 
             <tbody>
 
-              {applications.map(
+              {employerApplications.map(
                 (application) => (
 
                   <tr
@@ -616,9 +725,7 @@ function EmployerDashboard() {
 
                       <button
                         onClick={() =>
-                          viewResume(
-                            application.seekerID
-                          )
+                          viewResume(application)
                         }
                         style={{
                           backgroundColor:

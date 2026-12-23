@@ -5,6 +5,7 @@ import API_BASE_URL from "./config/api";
 
 function AdminDashboard() {
   const [users, setUsers] = useState([]);
+  const [jobSeekers, setJobSeekers] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
 
@@ -12,6 +13,7 @@ function AdminDashboard() {
 
   useEffect(() => {
     fetchUsers();
+    fetchJobSeekers();
     fetchJobs();
     fetchApplications();
   }, []);
@@ -26,6 +28,18 @@ function AdminDashboard() {
       setUsers(response.data);
     } catch (error) {
       console.error("USER API ERROR:", error);
+    }
+  };
+
+  // JOB SEEKERS
+  const fetchJobSeekers = async () => {
+    try {
+      const response = await axios.get(
+        `${API_BASE_URL}/api/jobseekers`
+      );
+      setJobSeekers(response.data || []);
+    } catch (error) {
+      console.error("JOBSEEKER API ERROR:", error);
     }
   };
 
@@ -93,8 +107,23 @@ function AdminDashboard() {
 
   // GET SEEKER NAME
   const getSeekerName = (seekerID) => {
-    const seeker = users.find((user) => user.id === seekerID);
-    return seeker ? seeker.name : "Unknown User";
+    const seeker = jobSeekers.find(
+      (item) => String(item.seekerID) === String(seekerID)
+    );
+
+    if (!seeker) {
+      return "Unknown User";
+    }
+
+    if (seeker.fullName) {
+      return seeker.fullName;
+    }
+
+    const linkedUser = users.find(
+      (user) => String(user.id) === String(seeker.userID)
+    );
+
+    return linkedUser?.name || seeker.email || "Unknown User";
   };
 
   // DATE FORMAT
