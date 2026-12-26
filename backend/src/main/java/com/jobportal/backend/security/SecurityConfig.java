@@ -138,8 +138,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.DELETE, "/api/applications/*")
                     .hasAnyRole("JOBSEEKER", "ADMIN")
 
-                // Lock down direct static resume uploads (use /api/resumes/{id}/view with JWT)
-                .requestMatchers("/uploads/**").authenticated()
+                // Block direct static resume access (use /api/resumes/{id}/view with JWT + ownership checks)
+                .requestMatchers("/uploads/**").denyAll()
 
                 // Everything else requires authentication
                 .anyRequest().authenticated()

@@ -1,94 +1,68 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import axios from "axios";
+import { useNavigate } from "react-router-dom";
 import Sidebar from "./Sidebar";
+import InlineBanner from "./components/InlineBanner";
+import { useAuth } from "./context/AuthContext";
+import { extractErrorMessage, formatDate, getStatusBadgeStyle } from "./utils/formatters";
 import API_BASE_URL from "./config/api";
 
 function AdminDashboard() {
+  const navigate = useNavigate();
+  const { email, logout } = useAuth();
   const [users, setUsers] = useState([]);
   const [jobSeekers, setJobSeekers] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
   const [companies, setCompanies] = useState([]);
   const [verifyingId, setVerifyingId] = useState(null);
+  const [banner, setBanner] = useState(null);
 
-  const email = localStorage.getItem("email");
-
-  useEffect(() => {
-    fetchUsers();
-    fetchJobSeekers();
-    fetchJobs();
-    fetchApplications();
-    fetchCompanies();
+  const loadAll = useCallback(async () => {
+    try {
+      const [usersRes, seekersRes, jobsRes, appsRes, companiesRes] = await Promise.all([
+        axios.get(`${API_BASE_URL}/api/users`),
+        axios.get(`${API_BASE_URL}/api/jobseekers`),
+        axios.get(`${API_BASE_URL}/api/jobs`),
+        axios.get(`${API_BASE_URL}/api/applications`),
+        axios.get(`${API_BASE_URL}/api/companies`)
+      ]);
+      setUsers(usersRes.data || []);
+      setJobSeekers(seekersRes.data || []);
+      setJobs(jobsRes.data || []);
+      setApplications(appsRes.data || []);
+      setCompanies(companiesRes.data || []);
+    } catch (error) {
+      console.error("ADMIN DASHBOARD API ERROR:", error);
+      setBanner({
+        type: "error",
+        text: extractErrorMessage(error, "Unable to load dashboard data right now.")
+      });
+    }
   }, []);
 
-  // USERS
-  const fetchUsers = async () => {
-    try {
-      const response = await axios.get(
-        `${API_BASE_URL}/api/users`
-      );
-      setUsers(response.data);
-    } catch (error) {
-      console.error("USER API ERROR:", error);
-    }
-  };
-
-  // JOB SEEKERS
-  const fetchJobSeekers = async () => {
-    try {
-      const response = await axios.get(
-        `${API_BASE_URL}/api/jobseekers`
-      );
-      setJobSeekers(response.data || []);
-    } catch (error) {
-      console.error("JOBSEEKER API ERROR:", error);
-    }
-  };
-
-  // JOBS
-  const fetchJobs = async () => {
-    try {
-      const response = await axios.get(
-        `${API_BASE_URL}/api/jobs`
-      );
-      setJobs(response.data);
-    } catch (error) {
-      console.error("JOB API ERROR:", error);
-    }
-  };
-
-  // APPLICATIONS
-  const fetchApplications = async () => {
-    try {
-      const response = await axios.get(
-        `${API_BASE_URL}/api/applications`
-      );
-      setApplications(response.data);
-    } catch (error) {
-      console.error("APPLICATION API ERROR:", error);
-    }
-  };
-
-  // COMPANIES
-  const fetchCompanies = async () => {
-    try {
-      const response = await axios.get(`${API_BASE_URL}/api/companies`);
-      setCompanies(response.data || []);
-    } catch (error) {
-      console.error("COMPANY API ERROR:", error);
-    }
-  };
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
 
   // VERIFY USER
   const verifyUser = async (user) => {
     if (!window.confirm(`Verify account for ${user.email}?`)) return;
     setVerifyingId(user.id);
+    setBanner(null);
     try {
       await axios.patch(`${API_BASE_URL}/api/users/${user.id}/verify`);
-      await fetchUsers();
+      setBanner({
+        type: "success",
+        text: `${user.email} has been verified and can now log in.`
+      });
+      await loadAll();
     } catch (error) {
       console.error("VERIFY USER ERROR:", error);
-      alert("Could not verify this account right now.");
+      setBanner({
+        type: "error",
+        text: extractErrorMessage(error, "Could not verify this account right now.")
+      });
     } finally {
       setVerifyingId(null);
     }
@@ -101,36 +75,33 @@ function AdminDashboard() {
     );
 
     if (!confirmDelete) return;
+    setBanner(null);
 
     try {
       await axios.delete(
         `${API_BASE_URL}/api/applications/${id}`
       );
 
-      alert("Application deleted successfully!");
-      fetchApplications();
+      setBanner({ type: "success", text: "Application deleted successfully!" });
+      await loadAll();
     } catch (error) {
       console.error("DELETE APPLICATION ERROR:", error);
-      alert("Failed to delete application.");
+      setBanner({
+        type: "error",
+        text: extractErrorMessage(error, "Failed to delete application.")
+      });
     }
   };
 
   // LOGOUT
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("email");
-    localStorage.removeItem("role");
-    localStorage.removeItem("userId");
-    localStorage.removeItem("seekerID");
-    localStorage.removeItem("employerID");
-    localStorage.removeItem("isLoggedIn");
-
-    window.location.href = "/login";
+    logout();
+    navigate("/login");
   };
 
   // GET JOB TITLE
   const getJobTitle = (jobID) => {
-    const job = jobs.find((job) => job.jobID === jobID);
+    const job = jobs.find((item) => String(item.jobID) === String(jobID));
     return job ? job.title : "Unknown Job";
   };
 
@@ -153,21 +124,6 @@ function AdminDashboard() {
     );
 
     return linkedUser?.name || seeker.email || "Unknown User";
-  };
-
-  // DATE FORMAT
-  const formatDate = (date) => {
-    if (!date) return "Not available";
-
-    try {
-      return new Date(date).toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric"
-      });
-    } catch {
-      return "Not available";
-    }
   };
 
   return (
@@ -246,6 +202,7 @@ function AdminDashboard() {
 
         {/* PAGE CONTENT */}
         <div className="admin-page-content" style={{ padding: "30px" }}>
+          <InlineBanner banner={banner} onDismiss={() => setBanner(null)} />
 
           {/* STAT CARDS */}
           <div className="admin-stats-grid">
@@ -468,31 +425,14 @@ function AdminDashboard() {
                         <td style={tdStyle}>
                           <span
                             style={{
-                              backgroundColor:
-                                application.status ===
-                                "Under Review"
-                                  ? "#fff3cd"
-                                  : application.status ===
-                                    "Rejected"
-                                  ? "#f8d7da"
-                                  : "#d9f5e5",
-
-                              color:
-                                application.status ===
-                                "Under Review"
-                                  ? "#856404"
-                                  : application.status ===
-                                    "Rejected"
-                                  ? "#842029"
-                                  : "#198754",
-
+                              ...getStatusBadgeStyle(application.status),
                               padding: "6px 13px",
                               borderRadius: "20px",
                               fontSize: "13px",
                               fontWeight: "bold"
                             }}
                           >
-                            {application.status}
+                            {application.status || "Applied"}
                           </span>
                         </td>
 

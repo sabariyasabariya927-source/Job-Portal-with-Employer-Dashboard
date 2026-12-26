@@ -3,6 +3,8 @@ package com.jobportal.backend.controller;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -19,7 +21,9 @@ import org.springframework.web.bind.annotation.RestController;
 import com.jobportal.backend.entity.JobSeeker;
 import com.jobportal.backend.security.AuthPrincipal;
 import com.jobportal.backend.security.SecurityUtils;
+import com.jobportal.backend.service.ApplicationService;
 import com.jobportal.backend.service.JobSeekerService;
+import com.jobportal.backend.service.JobService;
 
 @RestController
 @RequestMapping("/api/jobseekers")
@@ -28,14 +32,34 @@ public class JobSeekerController {
     @Autowired
     private JobSeekerService service;
 
+    @Autowired
+    private ApplicationService applicationService;
+
+    @Autowired
+    private JobService jobService;
+
     @PostMapping("/add")
     public JobSeeker addJobSeeker(@RequestBody JobSeeker jobSeeker) {
         return service.addJobSeeker(jobSeeker);
     }
 
     @GetMapping
-    public List<JobSeeker> getAllJobSeekers() {
-        return service.getAllJobSeekers();
+    public ResponseEntity<?> getAllJobSeekers() {
+        AuthPrincipal principal = SecurityUtils.currentPrincipal();
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        List<JobSeeker> all = service.getAllJobSeekers();
+        if (principal.isAdmin()) {
+            return ResponseEntity.ok(all);
+        }
+        if (principal.isEmployer()) {
+            Set<Long> applicantSeekerIds = getEmployerApplicantSeekerIds(principal);
+            return ResponseEntity.ok(all.stream()
+                    .filter(s -> s.getSeekerID() != null && applicantSeekerIds.contains(s.getSeekerID()))
+                    .toList());
+        }
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
     }
 
     @GetMapping("/{id}")
@@ -44,8 +68,10 @@ public class JobSeekerController {
         if (principal == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        if (!principal.isAdmin() && !principal.isEmployer()
-                && !(principal.isJobSeeker() && id.equals(principal.getProfileId()))) {
+        boolean allowed = principal.isAdmin()
+                || (principal.isJobSeeker() && id.equals(principal.getProfileId()))
+                || (principal.isEmployer() && getEmployerApplicantSeekerIds(principal).contains(id));
+        if (!allowed) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         return service.getJobSeekerById(id)
@@ -91,8 +117,26 @@ public class JobSeekerController {
     }
 
     @DeleteMapping("/{id}")
-    public String deleteJobSeeker(@PathVariable Long id) {
+    public ResponseEntity<?> deleteJobSeeker(@PathVariable Long id) {
+        if (service.getJobSeekerById(id).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
         service.deleteJobSeeker(id);
-        return "Job Seeker deleted successfully!";
+        return ResponseEntity.ok("Job Seeker deleted successfully!");
+    }
+
+    private Set<Long> getEmployerApplicantSeekerIds(AuthPrincipal principal) {
+        if (principal.getProfileId() == null) {
+            return Set.of();
+        }
+        Set<Long> myJobIds = jobService.getAllJobs().stream()
+                .filter(j -> j.getEmployerID() != null
+                        && j.getEmployerID().longValue() == principal.getProfileId().longValue())
+                .map(j -> j.getJobID().longValue())
+                .collect(Collectors.toSet());
+        return applicationService.getAllApplications().stream()
+                .filter(a -> a.getJobID() != null && myJobIds.contains(a.getJobID()) && a.getSeekerID() != null)
+                .map(a -> a.getSeekerID())
+                .collect(Collectors.toSet());
     }
 }

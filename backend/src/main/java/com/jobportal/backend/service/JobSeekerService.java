@@ -64,9 +64,15 @@ public class JobSeekerService {
 
     public Optional<JobSeeker> updateJobSeeker(Long id, JobSeeker newData) {
         return repo.findById(id).map(oldData -> {
-            oldData.setUserID(newData.getUserID());
-            oldData.setFullName(newData.getFullName());
-            oldData.setEmail(newData.getEmail());
+            if (newData.getUserID() != null) {
+                oldData.setUserID(newData.getUserID());
+            }
+            if (newData.getFullName() != null && !newData.getFullName().trim().isEmpty()) {
+                oldData.setFullName(newData.getFullName().trim());
+            }
+            if (newData.getEmail() != null && !newData.getEmail().trim().isEmpty()) {
+                oldData.setEmail(newData.getEmail().trim().toLowerCase());
+            }
             return repo.save(oldData);
         });
     }

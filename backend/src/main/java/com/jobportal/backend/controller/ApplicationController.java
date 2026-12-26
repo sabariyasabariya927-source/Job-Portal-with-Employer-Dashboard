@@ -31,6 +31,9 @@ import com.jobportal.backend.service.ResumeService;
 @RequestMapping("/api/applications")
 public class ApplicationController {
 
+    private static final Set<String> ALLOWED_STATUSES = Set.of(
+            "Applied", "Under Review", "Shortlisted", "Selected", "Rejected");
+
     @Autowired
     private ApplicationService service;
 
@@ -45,6 +48,10 @@ public class ApplicationController {
         AuthPrincipal principal = SecurityUtils.currentPrincipal();
         if (principal == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (application == null || application.getJobID() == null) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", "Job ID is required."));
         }
         if (principal.isJobSeeker()) {
             if (principal.getProfileId() == null) {
@@ -64,11 +71,17 @@ public class ApplicationController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
 
-        boolean duplicate = service.getAllApplications().stream()
-                .anyMatch(a -> a.getJobID() != null && a.getSeekerID() != null
-                        && a.getJobID().equals(application.getJobID())
-                        && a.getSeekerID().equals(application.getSeekerID()));
-        if (duplicate) {
+        if (application.getSeekerID() == null) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", "Job seeker ID is required."));
+        }
+
+        if (jobService.getJobById(application.getJobID().intValue()).isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("success", false, "message", "The selected job posting was not found."));
+        }
+
+        if (service.existsByJobIdAndSeekerId(application.getJobID(), application.getSeekerID())) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("success", false, "message", "You have already applied for this job."));
         }
@@ -140,8 +153,17 @@ public class ApplicationController {
                     .body(Map.of("success", false, "message", "You can only manage applicants for your own jobs."));
         }
 
-        String cleaned = status.replace("\"", "").trim();
-        return ResponseEntity.ok(service.updateStatus(id, cleaned));
+        String cleaned = status == null ? "" : status.replace("\"", "").trim();
+        String canonical = ALLOWED_STATUSES.stream()
+                .filter(s -> s.equalsIgnoreCase(cleaned))
+                .findFirst()
+                .orElse(null);
+        if (canonical == null) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false,
+                            "message", "Invalid status. Allowed values: Applied, Under Review, Shortlisted, Selected, Rejected."));
+        }
+        return ResponseEntity.ok(service.updateStatus(id, canonical));
     }
 
     @DeleteMapping("/{id}")

@@ -9,6 +9,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -30,6 +32,8 @@ import com.jobportal.backend.service.PasswordService;
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
+
+    private static final Logger log = LoggerFactory.getLogger(UserController.class);
 
     @Value("${app.frontend-url:https://magenta-platypus-752473.netlify.app}")
     private String frontendUrl;
@@ -65,7 +69,7 @@ public class UserController {
         }
 
         String name = user.getName().trim();
-        String email = user.getEmail().trim();
+        String email = user.getEmail().trim().toLowerCase();
 
         if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
             return ResponseEntity.badRequest().body(
@@ -127,9 +131,7 @@ public class UserController {
             jobSeekerService.ensureJobSeekerProfile(savedUser);
             employerService.ensureEmployerProfile(savedUser);
         } catch (Exception e) {
-            System.err.println(
-                    "Role profile creation deferred for user "
-                            + savedUser.getId() + ": " + e.getMessage());
+            log.warn("Role profile creation deferred for user {}: {}", savedUser.getId(), e.getMessage());
         }
 
         boolean emailSent = false;
@@ -139,9 +141,7 @@ public class UserController {
                     savedUser.getVerificationToken());
             emailSent = true;
         } catch (Exception e) {
-            System.err.println(
-                    "Verification email delivery failed for user "
-                            + savedUser.getId() + ": " + e.getMessage());
+            log.warn("Verification email delivery failed for user {}: {}", savedUser.getId(), e.getMessage());
         }
 
         Map<String, Object> response = new HashMap<>();
@@ -169,7 +169,7 @@ public class UserController {
                             "message", "Please enter your email address."));
         }
 
-        Optional<User> existingUser = userRepository.findByEmail(email.trim());
+        Optional<User> existingUser = userRepository.findByEmail(email.trim().toLowerCase());
 
         if (existingUser.isEmpty()) {
             return ResponseEntity.ok(
@@ -199,8 +199,7 @@ public class UserController {
                             "emailSent", true,
                             "message", "A new verification link has been sent. Please check your inbox and spam folder."));
         } catch (Exception e) {
-            System.err.println(
-                    "Resend verification failed for user " + user.getId() + ": " + e.getMessage());
+            log.warn("Resend verification failed for user {}: {}", user.getId(), e.getMessage());
             return ResponseEntity.ok(
                     Map.of("success", false,
                             "emailSent", false,
@@ -227,9 +226,7 @@ public class UserController {
             jobSeekerService.ensureJobSeekerProfile(user);
             employerService.ensureEmployerProfile(user);
         } catch (Exception e) {
-            System.err.println(
-                    "Role profile creation deferred during admin verify for user "
-                            + user.getId() + ": " + e.getMessage());
+            log.warn("Role profile creation deferred during admin verify for user {}: {}", user.getId(), e.getMessage());
         }
 
         Map<String, Object> response = new HashMap<>();
@@ -260,9 +257,7 @@ public class UserController {
             jobSeekerService.ensureJobSeekerProfile(user);
             employerService.ensureEmployerProfile(user);
         } catch (Exception e) {
-            System.err.println(
-                    "Role profile creation deferred during verify for user "
-                            + user.getId() + ": " + e.getMessage());
+            log.warn("Role profile creation deferred during verify for user {}: {}", user.getId(), e.getMessage());
         }
 
         return ResponseEntity.status(HttpStatus.FOUND)
@@ -316,7 +311,7 @@ public class UserController {
         }
 
         Optional<User> existingUser =
-                userRepository.findByEmail(email.trim());
+                userRepository.findByEmail(email.trim().toLowerCase());
 
         if (existingUser.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
@@ -340,7 +335,7 @@ public class UserController {
                             "message", "Email and password are required"));
         }
 
-        String email = user.getEmail().trim();
+        String email = user.getEmail().trim().toLowerCase();
 
         Optional<User> existingUser =
                 userRepository.findByEmail(email);
@@ -383,9 +378,7 @@ public class UserController {
             try {
                 seekerProfile = jobSeekerService.ensureJobSeekerProfile(foundUser);
             } catch (Exception e) {
-                System.err.println(
-                        "Unable to ensure JobSeeker profile on login for user "
-                                + foundUser.getId() + ": " + e.getMessage());
+                log.warn("Unable to ensure JobSeeker profile on login for user {}: {}", foundUser.getId(), e.getMessage());
             }
         }
 
@@ -394,9 +387,7 @@ public class UserController {
             try {
                 employerProfile = employerService.ensureEmployerProfile(foundUser);
             } catch (Exception e) {
-                System.err.println(
-                        "Unable to ensure Employer profile on login for user "
-                                + foundUser.getId() + ": " + e.getMessage());
+                log.warn("Unable to ensure Employer profile on login for user {}: {}", foundUser.getId(), e.getMessage());
             }
         }
 
@@ -444,7 +435,7 @@ public class UserController {
         }
 
         Optional<User> existingUser =
-                userRepository.findByEmail(email.trim());
+                userRepository.findByEmail(email.trim().toLowerCase());
 
         if (existingUser.isPresent()
                 && existingUser.get().isVerified()) {
@@ -464,9 +455,7 @@ public class UserController {
                         user.getEmail(), token);
 
             } catch (Exception e) {
-                System.err.println(
-                        "Password reset email failed for user "
-                                + user.getId() + ": " + e.getMessage());
+                log.warn("Password reset email failed for user {}: {}", user.getId(), e.getMessage());
 
                 user.setPasswordResetToken(null);
                 user.setPasswordResetExpiry(null);
@@ -530,6 +519,49 @@ public class UserController {
         return ResponseEntity.ok(
                 Map.of("success", true,
                         "message", "Password reset successful. Please login."));
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<?> changePassword(@RequestBody Map<String, String> data) {
+        AuthPrincipal principal = SecurityUtils.currentPrincipal();
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("success", false, "message", "Please log in to continue."));
+        }
+
+        String currentPassword = data != null ? data.get("currentPassword") : null;
+        String newPassword = data != null ? data.get("newPassword") : null;
+
+        if (currentPassword == null || currentPassword.isEmpty()
+                || newPassword == null || newPassword.length() < 8) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false,
+                            "message", "Current password and a new password of at least 8 characters are required."));
+        }
+
+        if (currentPassword.equals(newPassword)) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false,
+                            "message", "New password must be different from your current password."));
+        }
+
+        Optional<User> existing = userRepository.findById(principal.getUserId());
+        if (existing.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("success", false, "message", "User not found."));
+        }
+
+        User user = existing.get();
+        if (!passwordService.matches(currentPassword, user.getPassword())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("success", false, "message", "Current password is incorrect."));
+        }
+
+        user.setPassword(passwordService.encode(newPassword));
+        userRepository.save(user);
+
+        return ResponseEntity.ok(
+                Map.of("success", true, "message", "Password updated successfully."));
     }
 
     private Map<String, Object> safeUserDetails(User user) {

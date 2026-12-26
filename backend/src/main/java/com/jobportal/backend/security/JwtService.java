@@ -11,6 +11,8 @@ import java.util.Map;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -19,6 +21,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Service
 public class JwtService {
+
+    private static final Logger log = LoggerFactory.getLogger(JwtService.class);
 
     private static final String HMAC_ALGO = "HmacSHA256";
     private static final Base64.Encoder B64_URL_ENC = Base64.getUrlEncoder().withoutPadding();
@@ -41,10 +45,9 @@ public class JwtService {
             byte[] randomKey = new byte[32];
             new SecureRandom().nextBytes(randomKey);
             this.secretBytes = randomKey;
-            System.err.println(
-                    "WARNING: JWT_SECRET is not set or shorter than 32 characters. "
-                            + "Using an ephemeral random key for this runtime; set JWT_SECRET "
-                            + "in Render environment variables so tokens persist across restarts.");
+            log.warn("JWT_SECRET is not set or shorter than 32 characters. "
+                    + "Using an ephemeral random key for this runtime; set JWT_SECRET "
+                    + "so tokens persist across restarts.");
         }
     }
 

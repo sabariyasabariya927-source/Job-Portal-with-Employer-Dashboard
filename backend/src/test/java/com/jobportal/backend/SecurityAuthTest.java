@@ -84,6 +84,7 @@ class SecurityAuthTest {
         when(appService.getAllApplications()).thenReturn(List.of(a1, a2));
         when(appService.getApplicationById(1001L)).thenReturn(Optional.of(a1));
         when(appService.getApplicationById(1002L)).thenReturn(Optional.of(a2));
+        when(appService.existsByJobIdAndSeekerId(1L, 301L)).thenReturn(true);
         when(appService.updateStatus(anyLong(), anyString())).thenAnswer(inv -> {
             a1.setStatus(inv.getArgument(1));
             return a1;

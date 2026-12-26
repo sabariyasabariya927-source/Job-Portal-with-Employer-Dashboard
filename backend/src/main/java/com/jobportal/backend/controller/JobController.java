@@ -54,8 +54,10 @@ public class JobController {
     }
 
     @GetMapping("/{id}")
-    public Optional<Job> getJobById(@PathVariable Integer id) {
-        return service.getJobById(id);
+    public ResponseEntity<?> getJobById(@PathVariable Integer id) {
+        return service.getJobById(id)
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @PutMapping("/{id}")

@@ -37,7 +37,21 @@ public class CompanyController {
         } else if (!principal.isAdmin()) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        company.setCompanyNameDb(company.getCompanyName());
+        if (company.getCompanyName() == null || company.getCompanyName().trim().isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", "Company name is required."));
+        }
+        String trimmedName = company.getCompanyName().trim();
+        if (trimmedName.length() > 150) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", "Company name exceeds maximum length of 150 characters."));
+        }
+        if (company.getWebsite() != null && company.getWebsite().length() > 200) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", "Website exceeds maximum length of 200 characters."));
+        }
+        company.setCompanyName(trimmedName);
+        company.setCompanyNameDb(trimmedName);
         return ResponseEntity.ok(repo.save(company));
     }
 
@@ -47,8 +61,10 @@ public class CompanyController {
     }
 
     @GetMapping("/{id}")
-    public Optional<Company> getCompanyById(@PathVariable Long id) {
-        return repo.findById(id);
+    public ResponseEntity<?> getCompanyById(@PathVariable Long id) {
+        return repo.findById(id)
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @PutMapping("/{id}")
@@ -68,11 +84,25 @@ public class CompanyController {
                     .body(Map.of("success", false, "message", "You can only update your own company."));
         }
 
+        if (company.getCompanyName() == null || company.getCompanyName().trim().isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", "Company name is required."));
+        }
+        String trimmedName = company.getCompanyName().trim();
+        if (trimmedName.length() > 150) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", "Company name exceeds maximum length of 150 characters."));
+        }
+        if (company.getWebsite() != null && company.getWebsite().length() > 200) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", "Website exceeds maximum length of 200 characters."));
+        }
+
         if (principal.isAdmin() && company.getEmployerID() != null) {
             existing.setEmployerID(company.getEmployerID());
         }
         existing.setCategoryID(company.getCategoryID());
-        existing.setCompanyName(company.getCompanyName());
+        existing.setCompanyName(trimmedName);
         existing.setDescription(company.getDescription());
         existing.setLocation(company.getLocation());
         existing.setWebsite(company.getWebsite());

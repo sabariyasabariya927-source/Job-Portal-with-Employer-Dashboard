@@ -26,6 +26,13 @@ public class ApplicationService {
         return repo.findById(id);
     }
 
+    public boolean existsByJobIdAndSeekerId(Long jobId, Long seekerId) {
+        if (jobId == null || seekerId == null) {
+            return false;
+        }
+        return repo.existsByJobIDAndSeekerID(jobId, seekerId);
+    }
+
     public void deleteApplication(Long id) {
         repo.deleteById(id);
     }

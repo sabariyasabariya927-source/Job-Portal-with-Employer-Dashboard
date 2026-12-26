@@ -92,13 +92,13 @@ public class ResumeController {
                     .map(Application::getResumeID)
                     .filter(id -> id != null)
                     .collect(Collectors.toSet());
-            Set<Long> allowedSeekerIds = empApps.stream()
+            Set<Long> legacySeekerIds = empApps.stream()
+                    .filter(a -> a.getResumeID() == null && a.getSeekerID() != null)
                     .map(Application::getSeekerID)
-                    .filter(id -> id != null)
                     .collect(Collectors.toSet());
             return ResponseEntity.ok(all.stream()
                     .filter(r -> allowedResumeIds.contains(r.getResumeID())
-                            || allowedSeekerIds.contains(r.getSeekerID()))
+                            || legacySeekerIds.contains(r.getSeekerID()))
                     .toList());
         }
         return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
@@ -155,29 +155,29 @@ public class ResumeController {
         }
 
         try {
-            if (file.isEmpty()) {
+            if (file == null || file.isEmpty()) {
                 return ResponseEntity.badRequest()
-                        .body("Please select a PDF file.");
+                        .body(Map.of("success", false, "message", "Please select a PDF file."));
             }
 
-            if (file.getOriginalFilename() == null ||
-                    !file.getOriginalFilename().toLowerCase().endsWith(".pdf")) {
+            if (file.getOriginalFilename() == null
+                    || !file.getOriginalFilename().toLowerCase().endsWith(".pdf")) {
                 return ResponseEntity.badRequest()
-                        .body("Only PDF files are allowed.");
+                        .body(Map.of("success", false, "message", "Only PDF files are allowed."));
             }
 
             Resume resume = service.uploadResume(id, file);
 
             if (resume == null) {
                 return ResponseEntity.badRequest()
-                        .body("Resume not found or upload failed.");
+                        .body(Map.of("success", false, "message", "Uploaded file must be a valid PDF document."));
             }
 
             return ResponseEntity.ok(resume);
 
         } catch (IOException e) {
             return ResponseEntity.internalServerError()
-                    .body("File upload failed.");
+                    .body(Map.of("success", false, "message", "File upload failed."));
         }
     }
 
@@ -202,13 +202,11 @@ public class ResumeController {
             return ResponseEntity.notFound().build();
         }
 
-        String fileName = Paths.get(resume.getFilePath())
-                .getFileName().toString();
+        Path baseDir = Paths.get("uploads", "resumes").toAbsolutePath().normalize();
+        String fileName = Paths.get(resume.getFilePath()).getFileName().toString();
+        Path filePath = baseDir.resolve(fileName).normalize();
 
-        Path filePath = Paths.get("uploads", "resumes")
-                .resolve(fileName).normalize();
-
-        if (!Files.exists(filePath) || !Files.isRegularFile(filePath)) {
+        if (!filePath.startsWith(baseDir) || !Files.exists(filePath) || !Files.isRegularFile(filePath)) {
             return ResponseEntity.notFound().build();
         }
 
@@ -252,7 +250,8 @@ public class ResumeController {
             List<Application> empApps = getEmployerApplications(principal);
             return empApps.stream().anyMatch(a ->
                     (a.getResumeID() != null && a.getResumeID().equals(resume.getResumeID()))
-                    || (a.getSeekerID() != null && a.getSeekerID().equals(resume.getSeekerID())));
+                    || (a.getResumeID() == null && a.getSeekerID() != null
+                            && a.getSeekerID().equals(resume.getSeekerID())));
         }
         return false;
     }

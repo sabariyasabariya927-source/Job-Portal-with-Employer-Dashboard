@@ -96,12 +96,12 @@ public class EmployerController {
     }
 
     @DeleteMapping("/{id}")
-    public String deleteEmployer(@PathVariable Long id) {
+    public ResponseEntity<?> deleteEmployer(@PathVariable Long id) {
         if (!repo.existsById(id)) {
-            return "Employer not found!";
+            return ResponseEntity.notFound().build();
         }
 
         repo.deleteById(id);
-        return "Employer deleted successfully!";
+        return ResponseEntity.ok("Employer deleted successfully!");
     }
 }

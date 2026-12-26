@@ -1,6 +1,8 @@
 
 package com.jobportal.backend.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -13,6 +15,8 @@ import java.time.Duration;
 
 @Service
 public class EmailService {
+
+    private static final Logger log = LoggerFactory.getLogger(EmailService.class);
 
     @Value("${RESEND_API_KEY:}")
     private String resendApiKey;
@@ -83,7 +87,7 @@ public class EmailService {
                     HttpResponse.BodyHandlers.ofString()
             );
 
-            System.out.println("Resend HTTP Status: " + response.statusCode());
+            log.info("Resend HTTP Status: {}", response.statusCode());
 
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 throw new RuntimeException(

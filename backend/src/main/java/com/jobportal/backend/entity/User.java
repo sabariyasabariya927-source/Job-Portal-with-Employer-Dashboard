@@ -1,6 +1,8 @@
 
 package com.jobportal.backend.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -25,6 +27,7 @@ public class User {
     @Column(name = "email", unique = true, nullable = false)
     private String email;
 
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Column(name = "password", nullable = false)
     private String password;
 
@@ -34,12 +37,15 @@ public class User {
     @Column(name = "is_verified", nullable = false)
     private boolean verified = false;
 
+    @JsonIgnore
     @Column(name = "verification_token")
     private String verificationToken;
 
+    @JsonIgnore
     @Column(name = "password_reset_token")
     private String passwordResetToken;
 
+    @JsonIgnore
     @Column(name = "password_reset_expiry")
     private LocalDateTime passwordResetExpiry;
 

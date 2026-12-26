@@ -4,13 +4,18 @@ import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import API_BASE_URL, { openResumePdf } from "./config/api";
 import { useAuth } from "./context/AuthContext";
+import InlineBanner from "./components/InlineBanner";
+import { extractErrorMessage, formatDate } from "./utils/formatters";
 import "./SeekerDashboard.css";
+
+const MAX_PDF_BYTES = 5 * 1024 * 1024;
 
 function SeekerDashboard() {
   const navigate = useNavigate();
-  const { logout: authLogout } = useAuth();
+  const { email, logout: authLogout } = useAuth();
 
   const [jobs, setJobs] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState(null);
@@ -25,13 +30,16 @@ function SeekerDashboard() {
   const [education, setEducation] = useState("");
   const [experience, setExperience] = useState("");
 
+  const [profileFullName, setProfileFullName] = useState("");
+  const [profileEmail, setProfileEmail] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+
   const [selectedFile, setSelectedFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterJobType, setFilterJobType] = useState("");
+  const [filterCategory, setFilterCategory] = useState("");
   const [banner, setBanner] = useState(null);
-
-  const email = localStorage.getItem("email");
 
   const API = API_BASE_URL;
 
@@ -39,9 +47,10 @@ function SeekerDashboard() {
     try {
       setLoading(true);
 
-      const [jobsResponse, meResponse, resumesResponse, applicationsResponse] =
+      const [jobsResponse, categoriesResponse, meResponse, resumesResponse, applicationsResponse] =
         await Promise.all([
           axios.get(`${API}/api/jobs`),
+          axios.get(`${API}/api/categories`),
           axios.get(`${API}/api/users/me`),
           axios.get(`${API}/api/resumes`),
           axios.get(`${API}/api/applications`)
@@ -50,6 +59,7 @@ function SeekerDashboard() {
       const me = meResponse.data || null;
 
       setJobs(jobsResponse.data || []);
+      setCategories(categoriesResponse.data || []);
       setCurrentUser(me);
       setResumes(resumesResponse.data || []);
       setApplications(applicationsResponse.data || []);
@@ -61,7 +71,12 @@ function SeekerDashboard() {
           const profileResponse = await axios.get(
             `${API}/api/jobseekers/user/${matchedUserId}`
           );
-          setSeekerProfile(profileResponse.data || null);
+          const profile = profileResponse.data || null;
+          setSeekerProfile(profile);
+          if (profile) {
+            setProfileFullName(profile.fullName || "");
+            setProfileEmail(profile.email || "");
+          }
         } catch (profileError) {
           if (profileError.response?.status === 404) {
             setSeekerProfile(null);
@@ -75,7 +90,10 @@ function SeekerDashboard() {
       }
     } catch (error) {
       console.error("Error fetching data:", error);
-      alert("Unable to load data. Please check the backend connection.");
+      setBanner({
+        type: "error",
+        text: extractErrorMessage(error, "Unable to load data. Please check the backend connection.")
+      });
     } finally {
       setLoading(false);
     }
@@ -127,24 +145,31 @@ function SeekerDashboard() {
     );
 
   const applyJob = async (jobID) => {
+    setBanner(null);
     try {
       const user = getCurrentUser();
 
       if (!user) {
-        alert("User not found!");
+        setBanner({ type: "error", text: "User session not found. Please log in again." });
         return;
       }
 
       const seekerId = getSeekerId();
       if (seekerId == null) {
-        alert("Job seeker profile not found. Please log out and log in again.");
+        setBanner({
+          type: "warning",
+          text: "Job seeker profile not found. Please log out and log in again."
+        });
         return;
       }
 
       const resume = getCurrentResume();
 
       if (!resume) {
-        alert("Please create your resume before applying!");
+        setBanner({
+          type: "warning",
+          text: "Please create your resume in the My Resume tab before applying."
+        });
         return;
       }
 
@@ -157,7 +182,7 @@ function SeekerDashboard() {
       );
 
       if (alreadyApplied) {
-        alert("You have already applied for this job!");
+        setBanner({ type: "warning", text: "You have already applied for this job." });
         return;
       }
 
@@ -170,45 +195,52 @@ function SeekerDashboard() {
 
       await axios.post(`${API}/api/applications/add`, application);
 
-      alert("Job Applied Successfully!");
+      setBanner({ type: "success", text: "Job applied successfully!" });
       await fetchData();
     } catch (error) {
       console.error("Apply Job error:", error);
-      alert("Job application failed!");
+      setBanner({
+        type: "error",
+        text: extractErrorMessage(error, "Job application failed. Please try again.")
+      });
     }
   };
 
   const createResume = async () => {
+    setBanner(null);
     try {
       const user = getCurrentUser();
 
       if (!user) {
-        alert("User not found!");
+        setBanner({ type: "error", text: "User session not found. Please log in again." });
         return;
       }
 
       const seekerId = getSeekerId();
       if (seekerId == null) {
-        alert("Job seeker profile not found. Please log out and log in again.");
+        setBanner({
+          type: "warning",
+          text: "Job seeker profile not found. Please log out and log in again."
+        });
         return;
       }
 
       if (!education.trim() || !skills.trim() || !experience.trim()) {
-        alert("Please fill all resume details!");
+        setBanner({ type: "warning", text: "Please fill in education, skills, and experience." });
         return;
       }
 
       const newResume = {
         seekerID: seekerId,
         filePath: null,
-        skills,
-        education,
-        experience
+        skills: skills.trim(),
+        education: education.trim(),
+        experience: experience.trim()
       };
 
       await axios.post(`${API}/api/resumes/add`, newResume);
 
-      alert("Resume Created Successfully!");
+      setBanner({ type: "success", text: "Resume created successfully!" });
 
       setCreateMode(false);
       setSkills("");
@@ -218,7 +250,10 @@ function SeekerDashboard() {
       await fetchData();
     } catch (error) {
       console.error("Create Resume error:", error);
-      alert("Resume creation failed!");
+      setBanner({
+        type: "error",
+        text: extractErrorMessage(error, "Resume creation failed. Please try again.")
+      });
     }
   };
 
@@ -226,7 +261,7 @@ function SeekerDashboard() {
     const resume = getCurrentResume();
 
     if (!resume) {
-      alert("Resume not found!");
+      setBanner({ type: "warning", text: "Resume not found." });
       return;
     }
 
@@ -237,25 +272,26 @@ function SeekerDashboard() {
   };
 
   const updateResume = async () => {
+    setBanner(null);
     try {
       const resume = getCurrentResume();
 
       if (!resume) {
-        alert("Resume not found!");
+        setBanner({ type: "warning", text: "Resume not found." });
         return;
       }
 
       if (!education.trim() || !skills.trim() || !experience.trim()) {
-        alert("Please fill all resume details!");
+        setBanner({ type: "warning", text: "Please fill in education, skills, and experience." });
         return;
       }
 
       const updatedResume = {
         seekerID: resume.seekerID ?? resume.seekerId,
         filePath: resume.filePath,
-        skills,
-        education,
-        experience
+        skills: skills.trim(),
+        education: education.trim(),
+        experience: experience.trim()
       };
 
       await axios.patch(
@@ -263,13 +299,16 @@ function SeekerDashboard() {
         updatedResume
       );
 
-      alert("Resume Updated Successfully!");
+      setBanner({ type: "success", text: "Resume updated successfully!" });
 
       setEditMode(false);
       await fetchData();
     } catch (error) {
       console.error("Update Resume error:", error);
-      alert("Resume update failed!");
+      setBanner({
+        type: "error",
+        text: extractErrorMessage(error, "Resume update failed. Please try again.")
+      });
     }
   };
 
@@ -281,27 +320,38 @@ function SeekerDashboard() {
       return;
     }
 
-    if (file.type !== "application/pdf") {
-      alert("Only PDF files are allowed!");
+    const isPdfExt = file.name && file.name.toLowerCase().endsWith(".pdf");
+    const isPdfMime = !file.type || file.type === "application/pdf";
+    if (!isPdfExt || !isPdfMime) {
+      setBanner({ type: "warning", text: "Only PDF files are allowed." });
       event.target.value = "";
       setSelectedFile(null);
       return;
     }
 
+    if (file.size > MAX_PDF_BYTES) {
+      setBanner({ type: "warning", text: "Resume PDF must be 5 MB or smaller." });
+      event.target.value = "";
+      setSelectedFile(null);
+      return;
+    }
+
+    setBanner(null);
     setSelectedFile(file);
   };
 
   const uploadResume = async () => {
+    setBanner(null);
     try {
       const resume = getCurrentResume();
 
       if (!resume) {
-        alert("Resume not found!");
+        setBanner({ type: "warning", text: "Please create your resume before uploading a PDF." });
         return;
       }
 
       if (!selectedFile) {
-        alert("Please select a PDF file!");
+        setBanner({ type: "warning", text: "Please select a PDF file first." });
         return;
       }
 
@@ -315,17 +365,79 @@ function SeekerDashboard() {
         formData
       );
 
-      alert("Resume PDF Uploaded Successfully!");
+      setBanner({ type: "success", text: "Resume PDF uploaded successfully!" });
 
       setSelectedFile(null);
       await fetchData();
     } catch (error) {
       console.error("Upload Resume error:", error);
-      alert(
-        error.response?.data || "Resume PDF upload failed!"
-      );
+      setBanner({
+        type: "error",
+        text: extractErrorMessage(error, "Resume PDF upload failed. Please try again.")
+      });
     } finally {
       setUploading(false);
+    }
+  };
+
+  const withdrawApplication = async (applicationID) => {
+    if (!window.confirm("Withdraw this job application?")) return;
+    setBanner(null);
+    try {
+      await axios.delete(`${API}/api/applications/${applicationID}`);
+      setBanner({ type: "success", text: "Application withdrawn successfully." });
+      await fetchData();
+    } catch (error) {
+      setBanner({
+        type: "error",
+        text: extractErrorMessage(error, "Could not withdraw application right now.")
+      });
+    }
+  };
+
+  const deleteResume = async (resume) => {
+    const resumeId = getResumeId(resume);
+    if (!resumeId || !window.confirm("Delete this resume? This will also remove any uploaded PDF.")) return;
+    setBanner(null);
+    try {
+      await axios.delete(`${API}/api/resumes/${resumeId}`);
+      setBanner({ type: "success", text: "Resume deleted successfully." });
+      await fetchData();
+    } catch (error) {
+      setBanner({
+        type: "error",
+        text: extractErrorMessage(error, "Could not delete resume. It may be linked to an existing application.")
+      });
+    }
+  };
+
+  const saveProfile = async (e) => {
+    e.preventDefault();
+    setBanner(null);
+    const seekerId = getSeekerId();
+    if (seekerId == null) {
+      setBanner({ type: "warning", text: "Job seeker profile not found. Please log in again." });
+      return;
+    }
+    if (!profileFullName.trim() || !profileEmail.trim()) {
+      setBanner({ type: "warning", text: "Full name and email are required." });
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      await axios.put(`${API}/api/jobseekers/${seekerId}`, {
+        fullName: profileFullName.trim(),
+        email: profileEmail.trim()
+      });
+      setBanner({ type: "success", text: "Profile updated successfully!" });
+      await fetchData();
+    } catch (error) {
+      setBanner({
+        type: "error",
+        text: extractErrorMessage(error, "Could not update profile right now.")
+      });
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -438,8 +550,16 @@ function SeekerDashboard() {
     const matchesType =
       !filterJobType ||
       String(job.jobType || "").toLowerCase() === filterJobType.toLowerCase();
-    return matchesQuery && matchesType;
+    const matchesCategory =
+      !filterCategory ||
+      String(job.categoryID) === String(filterCategory);
+    return matchesQuery && matchesType && matchesCategory;
   });
+
+  const getCategoryName = (catId) => {
+    const cat = categories.find((c) => String(c.categoryID) === String(catId));
+    return cat ? cat.categoryName : "Uncategorized";
+  };
 
   return (
     <div className="seeker-dashboard">
@@ -478,21 +598,17 @@ function SeekerDashboard() {
         >
           My Resume
         </button>
+
+        <button
+          className={page === "profile" ? "active" : ""}
+          onClick={() => changePage("profile")}
+        >
+          My Profile
+        </button>
       </nav>
 
       <main className="seeker-content">
-        {banner && (
-          <div className={`seeker-banner seeker-banner-${banner.type}`} role="status">
-            <span>{banner.text}</span>
-            <button
-              type="button"
-              onClick={() => setBanner(null)}
-              style={{ border: "none", background: "transparent", cursor: "pointer", fontWeight: "bold", color: "inherit" }}
-            >
-              ×
-            </button>
-          </div>
-        )}
+        <InlineBanner banner={banner} onDismiss={() => setBanner(null)} />
         {page === "home" && (
           <section>
             <h2>Available Jobs</h2>
@@ -519,13 +635,28 @@ function SeekerDashboard() {
                 <option value="Internship">Internship</option>
                 <option value="Contract">Contract</option>
               </select>
-              {(searchQuery || filterJobType) && (
+              {categories.length > 0 && (
+                <select
+                  value={filterCategory}
+                  onChange={(e) => setFilterCategory(e.target.value)}
+                  aria-label="Filter by category"
+                >
+                  <option value="">All Categories</option>
+                  {categories.map((cat) => (
+                    <option key={cat.categoryID} value={cat.categoryID}>
+                      {cat.categoryName}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {(searchQuery || filterJobType || filterCategory) && (
                 <button
                   type="button"
                   style={{ ...buttonStyle, background: "#e2e8f0", color: "#334155" }}
                   onClick={() => {
                     setSearchQuery("");
                     setFilterJobType("");
+                    setFilterCategory("");
                   }}
                 >
                   Clear
@@ -576,6 +707,10 @@ function SeekerDashboard() {
                       <p>
                         <b>Description:</b>{" "}
                         {job.description || "No description provided"}
+                      </p>
+
+                      <p>
+                        <b>Category:</b> {getCategoryName(job.categoryID)}
                       </p>
 
                       <p>
@@ -657,9 +792,23 @@ function SeekerDashboard() {
                       </p>
 
                       <p>
+                        <b>Applied Date:</b> {formatDate(application.appliedDate)}
+                      </p>
+
+                      <p>
                         <b>Resume ID:</b>{" "}
                         {application.resumeID ?? application.resumeId ?? "N/A"}
                       </p>
+
+                      <div style={{ marginTop: "8px" }}>
+                        <button
+                          type="button"
+                          style={{ ...buttonStyle, backgroundColor: "#dc3545", color: "white", padding: "8px 14px", fontSize: "13px" }}
+                          onClick={() => withdrawApplication(application.applicationID ?? application.applicationId)}
+                        >
+                          Withdraw Application
+                        </button>
+                      </div>
                     </article>
                   );
                 })}
@@ -768,9 +917,18 @@ function SeekerDashboard() {
                     )}
                   </p>
 
-                  <button style={blueButton} onClick={startEditResume}>
-                    Edit Resume
-                  </button>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
+                    <button style={blueButton} onClick={startEditResume}>
+                      Edit Resume
+                    </button>
+                    <button
+                      type="button"
+                      style={{ ...buttonStyle, backgroundColor: "#dc3545", color: "white" }}
+                      onClick={() => deleteResume(resume)}
+                    >
+                      Delete Resume
+                    </button>
+                  </div>
 
                   <div className="seeker-upload-box">
                     <h3>Upload Resume PDF</h3>
@@ -804,6 +962,49 @@ function SeekerDashboard() {
                 </div>
               );
             })()}
+          </section>
+        )}
+
+        {page === "profile" && (
+          <section>
+            <h2>My Profile</h2>
+            <p className="seeker-subtitle">
+              Keep your candidate profile details up to date. (Your login email remains unchanged.)
+            </p>
+
+            {getSeekerId() == null ? (
+              <div className="seeker-empty">
+                <h3>Job seeker profile not found</h3>
+                <p>Please log out and log in again to initialize your profile.</p>
+              </div>
+            ) : (
+              <form onSubmit={saveProfile} style={{ ...cardStyle, maxWidth: "600px" }}>
+                <div style={{ marginBottom: "18px" }}>
+                  <label><b>Full Name</b></label>
+                  <input
+                    style={inputStyle}
+                    value={profileFullName}
+                    onChange={(e) => setProfileFullName(e.target.value)}
+                    placeholder="Enter your full name"
+                    required
+                  />
+                </div>
+                <div style={{ marginBottom: "20px" }}>
+                  <label><b>Contact Email</b></label>
+                  <input
+                    type="email"
+                    style={inputStyle}
+                    value={profileEmail}
+                    onChange={(e) => setProfileEmail(e.target.value)}
+                    placeholder="Enter your contact email"
+                    required
+                  />
+                </div>
+                <button type="submit" style={greenButton} disabled={savingProfile}>
+                  {savingProfile ? "Saving..." : "Save Profile"}
+                </button>
+              </form>
+            )}
           </section>
         )}
       </main>
